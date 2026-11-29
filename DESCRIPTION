@@ -30,7 +30,7 @@ Suggests:
     quarto
 Remotes:
     BristolMyersSquibb/blockr.core@js-state,
-    BristolMyersSquibb/blockr.dock@695-package-ids
+    BristolMyersSquibb/blockr.dock@js-state
 Config/testthat/edition: 3
 VignetteBuilder: quarto
 URL: https://bristolmyerssquibb.github.io/blockr.graph/
