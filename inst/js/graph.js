@@ -1154,10 +1154,9 @@ function pasteBatch(board, read, point, core) {
   );
   const batch = [];
   for (const [id, block] of Object.entries(read.blocks)) {
-    const { package: pkg, id: cls } = block.registry_id;
     batch.push({
       id: core.id("blockr.core", "add_block"),
-      args: { registry_id: { package: pkg, id: cls }, id: newId(blocks, id), name: block.name, state: block.state }
+      args: { registry_id: block.registry_id, id: newId(blocks, id), name: block.name, state: block.state }
     });
   }
   for (const [id, stack2] of Object.entries(read.stacks)) {

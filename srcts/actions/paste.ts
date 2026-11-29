@@ -45,12 +45,9 @@ export function pasteBatch(board: Board, read: Board, point: Point | undefined, 
 
   const batch: CommandCall[] = [];
   for (const [id, block] of Object.entries(read.blocks)) {
-    // A command's args are JSON, which holds the block's registry id as the
-    // plain record of its package and its id.
-    const { package: pkg, id: cls } = block.registry_id;
     batch.push({
       id: core.id("blockr.core", "add_block"),
-      args: { registry_id: { package: pkg, id: cls }, id: newId(blocks, id), name: block.name, state: block.state },
+      args: { registry_id: block.registry_id, id: newId(blocks, id), name: block.name, state: block.state },
     });
   }
   for (const [id, stack] of Object.entries(read.stacks)) {

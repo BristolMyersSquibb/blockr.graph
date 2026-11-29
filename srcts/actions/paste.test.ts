@@ -24,8 +24,7 @@ const ADD_BLOCK = { package: "blockr.core", id: "add_block" };
 const ADD_STACK = { package: "blockr.core", id: "add_stack" };
 const ADD_LINK = { package: "blockr.core", id: "add_link" };
 
-// The registry id of the class of each block that boardOf() makes, as a
-// command's args hold it.
+// The registry id of the class of each block that boardOf() makes.
 const HEAD_BLOCK = { package: "blockr.core", id: "head_block" };
 
 // The board that the user pastes on, whose block n1 takes the first id that
