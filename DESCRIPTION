@@ -29,7 +29,7 @@ Suggests:
     rmarkdown,
     quarto
 Remotes:
-    BristolMyersSquibb/blockr.core@883-package-ids,
+    BristolMyersSquibb/blockr.core@js-state,
     BristolMyersSquibb/blockr.dock@695-package-ids
 Config/testthat/edition: 3
 VignetteBuilder: quarto
