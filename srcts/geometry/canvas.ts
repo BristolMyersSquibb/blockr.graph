@@ -5,13 +5,16 @@
 //
 // - A block's node is its mark with its name below it, centred at the
 //   block's position.
-// - A stack's box fits its blocks, with STACK_PADDING around them. How the
-//   DAG draws an expanded stack depends on the layout's stack_style. Under
-//   shape, it draws a shape within the box, which holds each of the stack's
-//   blocks with STACK_PADDING around it (../shape). Under box, it draws the
-//   box. Placing and making room keep the nodes that the stack does not hold
-//   out of what the stack covers: the boxes of its blocks with that padding
-//   under shape, and its box under box.
+// - How the DAG draws an expanded stack depends on the layout's stack_style.
+//   Under box, it draws the stack's box, which fits its blocks with
+//   STACK_PADDING around them, and the stack's name above it. Under shape,
+//   it draws a shape that holds each of the stack's blocks with STACK_PADDING
+//   around it, and the stack's head: the row with the button that collapses
+//   the stack and the stack's name, above its topmost block (../shape). The
+//   stack's box then fits the shape.
+// - Placing and making room keep the nodes that the stack does not hold out
+//   of what the stack covers: its box under box, and under shape the boxes
+//   of its blocks with that padding and the box of its head.
 // - A collapsed stack shows as a box of its own size, centred where its
 //   expanded box is, and its blocks hide.
 // - A stack that holds no block shows as a box of the same size, centred at
@@ -22,7 +25,7 @@ import { isCollapse } from "../state/index.ts";
 import type { GraphState, Layout, Point } from "../state/index.ts";
 import { bounds, padded } from "./box.ts";
 import type { Box } from "./box.ts";
-import { BLOCK_HEIGHT, blockWidth, STACK_HEIGHT, STACK_PADDING, STACK_WIDTH } from "./sizes.ts";
+import { BLOCK_HEIGHT, blockWidth, HEAD_HEIGHT, HEAD_INDENT, HEAD_MARGIN, headWidth, STACK_HEIGHT, STACK_PADDING, STACK_WIDTH } from "./sizes.ts";
 
 // The board with where its blocks and stacks sit.
 export interface Canvas {
@@ -85,31 +88,72 @@ export function boxOfBlock(canvas: Canvas, block: BlockId): Box | undefined {
   return point === undefined || name === undefined ? undefined : blockBox(point, name);
 }
 
-// The box of a stack with blocks, expanded: the box of its blocks that have
-// a position, with STACK_PADDING around them, or undefined where none has.
+// The box of a stack with blocks, expanded: the box around what it covers,
+// or undefined where none of its blocks has a position. Under the stack
+// style box, that is the box of its blocks with STACK_PADDING around them.
+// Under shape, it holds the box of the stack's head as well.
 export function expandedBox(canvas: Canvas, stack: StackId): Box | undefined {
-  const blocks = canvas.board.stacks[stack]?.blocks ?? [];
-  const box = bounds(blocks.flatMap((block) => boxOfBlock(canvas, block) ?? []));
-  return box === undefined ? undefined : padded(box, STACK_PADDING);
+  return bounds(coveredBoxes(canvas, stack));
 }
 
-// What an expanded stack covers, from the boxes of the blocks given, as
-// boxes. The nodes that the stack does not hold keep out of them.
+// The head of an expanded stack under the stack style shape, from the boxes
+// of its blocks and its name: the row with the button that collapses the
+// stack and the stack's name (./sizes.ts).
+// - Its `row` is where the DAG draws the head. It is centred on the top edge
+//   of the padding around the topmost block, of two as high the leftmost,
+//   and starts HEAD_INDENT within that padding.
+// - Its `box` is what the head adds to what the stack covers: the row with
+//   HEAD_MARGIN around it, which the stack's shape holds (../shape).
+export interface Head {
+  readonly row: Box;
+  readonly box: Box;
+}
+
+export function headOf(blocks: readonly Box[], name: string): Head | undefined {
+  const top = (box: Box) => box.y - box.h / 2;
+  const left = (box: Box) => box.x - box.w / 2;
+  const [first] = [...blocks].sort((a, b) => top(a) - top(b) || left(a) - left(b));
+  if (first === undefined) return undefined;
+  const padding = padded(first, STACK_PADDING);
+  const w = headWidth(name);
+  const row = { x: left(padding) + HEAD_INDENT + w / 2, y: top(padding), w, h: HEAD_HEIGHT };
+  return { row, box: padded(row, HEAD_MARGIN) };
+}
+
+// What an expanded stack covers, from the boxes of the blocks given and the
+// stack's name, as boxes. The nodes that the stack does not hold keep out of
+// them.
 // - Under the stack style shape, it covers the box of each block with
-//   STACK_PADDING around it. The stack's shape holds these boxes.
+//   STACK_PADDING around it, and the box of its head. The stack's shape holds
+//   these boxes.
 // - Under box, it covers the box around all the blocks with that padding,
 //   which is the stack's box.
-export function covered(style: Layout["stack_style"], blocks: readonly Box[]): Box[] {
-  if (style === "shape") return blocks.map((box) => padded(box, STACK_PADDING));
+export function covered(style: Layout["stack_style"], blocks: readonly Box[], name: string): Box[] {
+  if (style === "shape") {
+    const head = headOf(blocks, name);
+    return [...blocks.map((box) => padded(box, STACK_PADDING)), ...(head === undefined ? [] : [head.box])];
+  }
   const box = bounds(blocks);
   return box === undefined ? [] : [padded(box, STACK_PADDING)];
+}
+
+// The boxes of the stack's blocks that have a position.
+export function blockBoxes(canvas: Canvas, stack: StackId): Box[] {
+  return (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
 }
 
 // What the stack covers where it shows expanded, from its blocks that have a
 // position, as the canvas's stack style has it.
 export function coveredBoxes(canvas: Canvas, stack: StackId): Box[] {
-  const blocks = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  return covered(canvas.style, blocks);
+  return covered(canvas.style, blockBoxes(canvas, stack), canvas.board.stacks[stack]?.name ?? "");
+}
+
+// The head of the stack where it shows expanded under the stack style shape,
+// or undefined where the stack style is box, or where the stack is
+// collapsed, holds no block, or none of its blocks has a position.
+export function stackHead(canvas: Canvas, stack: StackId): Head | undefined {
+  if (canvas.style === "box" || canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
+  return headOf(blockBoxes(canvas, stack), canvas.board.stacks[stack]?.name ?? "");
 }
 
 // The box of a stack as the DAG shows it: the box of a collapsed stack,

@@ -11,8 +11,9 @@
 //   top left corner, as React Flow takes the position of a node with a
 //   parentId. Under the stack style shape, the node draws the stack's shape
 //   within the box (../shape), which alone takes the pointer, with the
-//   stack's name above the topmost of its blocks. Under box, it draws the box,
-//   with the stack's name above it. A collapsed stack, and a stack that holds
+//   stack's head inside it, above the topmost of its blocks: the button that
+//   collapses the stack, then its name. Under box, it draws the box, with the
+//   stack's name above it. A collapsed stack, and a stack that holds
 //   no block, is a node
 //   of the box that holds its name and the number of its blocks, and the
 //   blocks of a collapsed stack get no node.
@@ -42,7 +43,7 @@
 import type { BlockId, BlockRegistry, Board, LinkId, RegistryEntry, StackId } from "@blockr/core";
 import { Position } from "../flow/index.ts";
 import type { Edge, Node, NodeHandle } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, boxOfBlock, MARK, NO_CHANGES, shownBox, STACK_PADDING, stackOf } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, MARK, NO_CHANGES, shownBox, stackHead, stackOf } from "../geometry/index.ts";
 import type { Box, Canvas, Changes } from "../geometry/index.ts";
 import { shapePath, stackShape } from "../shape/index.ts";
 import type { Layout, Point } from "../state/index.ts";
@@ -133,9 +134,10 @@ export interface StackData extends Record<string, unknown> {
   // The SVG path of the shape of an expanded stack, from the top left corner
   // of its box, or "" for a stack that shows no shape.
   readonly shape: string;
-  // How far from the left edge of the box the name of an expanded stack
-  // starts: where the padding around the topmost of its blocks starts.
-  readonly nameAt: number;
+  // Where the head of an expanded stack sits under the stack style shape,
+  // from the top left corner of its box, and how wide it is, or null for a
+  // stack that shows no shape.
+  readonly head: { readonly x: number; readonly y: number; readonly width: number } | null;
   // How the DAG draws the stack where it shows expanded, as the layout's
   // stack style has it.
   readonly style: Layout["stack_style"];
@@ -235,6 +237,7 @@ export function elementsOf(drawing: Drawing): Elements {
     const handles = shows === "collapsed" ? stackHandles(box, links, stackNode(id)) : [];
     const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
     const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : undefined;
+    const head = shape === undefined ? undefined : stackHead(canvas, id)?.row;
     stackNodes.push({
       id: stackNode(id),
       type: "stack",
@@ -254,7 +257,7 @@ export function elementsOf(drawing: Drawing): Elements {
         shows,
         handles,
         shape: shape === undefined ? "" : shapePath(shape, corner),
-        nameAt: shape === undefined ? 0 : nameAt(canvas, id, corner),
+        head: head === undefined ? null : { x: head.x - head.w / 2 - corner.x, y: head.y - head.h / 2 - corner.y, width: head.w },
         style: canvas.style,
       },
     });
@@ -303,17 +306,6 @@ export function elementsOf(drawing: Drawing): Elements {
   });
 
   return { nodes, edges };
-}
-
-// How far from the left edge of a stack's box, whose top left corner is
-// given, the padding around the topmost of the stack's blocks starts, and of
-// two as high, the leftmost.
-function nameAt(canvas: Canvas, stack: StackId, corner: Point): number {
-  const boxes = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  const top = (box: Box) => box.y - box.h / 2;
-  const left = (box: Box) => box.x - box.w / 2;
-  const [first] = boxes.sort((a, b) => top(a) - top(b) || left(a) - left(b));
-  return first === undefined ? 0 : Math.max(0, left(first) - STACK_PADDING - corner.x);
 }
 
 // The box with its width and its height rounded up to whole pixels, around

@@ -2,7 +2,8 @@
 // under the stack style shape, which the layout holds
 // (https://github.com/BristolMyersSquibb/blockr.graph/issues/28): a rounded
 // shape that holds each of the stack's blocks with STACK_PADDING around it,
-// and covers as little else as it can. Under box, the DAG draws the box.
+// and the stack's head with HEAD_MARGIN around it, and covers as little else
+// as it can. Under box, the DAG draws the box.
 //
 // - Bubble Sets draw it (./vendor.ts). Around a block, the shape keeps the
 //   padding, with round corners. Where two blocks of the stack sit close, it
@@ -10,19 +11,25 @@
 //   through a narrow strip, which routes around the nodes that the stack does
 //   not hold.
 // - It keeps clear of every node that the canvas shows and the stack does not
-//   hold, but for the nodes that a drag moves. So the shapes that a drag
-//   passes over stay as they are while the user drags.
+//   hold, and of the heads of the other stacks, but for what a drag moves.
+//   So the shapes that a drag passes over stay as they are while the user
+//   drags.
+// - Bubble Sets keep STACK_PADDING around what the shape holds. So the DAG
+//   gives them the head as a line along the middle of its row, as long as
+//   the row less HEAD_MARGIN at either end, which they wrap with the row's
+//   height and HEAD_MARGIN around it.
 // - Where Bubble Sets find no shape, the shape is the stack's box.
 // - The DAG tests the shape where a dropped block joins a stack
 //   (../ui/moves.ts). Placing and making room test the boxes of the stack's
-//   blocks, each with the padding, which the shape holds (../geometry).
+//   blocks, each with the padding, and the box of its head, which the shape
+//   holds (../geometry).
 //
 // It reads nothing on the page. The DAG keeps the last shapes that it
 // computed, by what each depends on, so that a drag computes again only the
 // shapes of the stacks whose blocks it moves.
 
 import type { StackId } from "@blockr/core";
-import { bounds, boxOfBlock, canvasNodes, expandedBox, NO_CHANGES, overlaps, STACK_PADDING } from "../geometry/index.ts";
+import { bounds, boxOfBlock, canvasNodes, expandedBox, HEAD_MARGIN, headOf, NO_CHANGES, overlaps, padded, STACK_PADDING, stackHead } from "../geometry/index.ts";
 import type { Box, Canvas, CanvasNode, Changes } from "../geometry/index.ts";
 import type { Point } from "../state/index.ts";
 import { BubbleSets } from "./vendor.ts";
@@ -77,13 +84,22 @@ const shapes = new Map<string, Shape>();
 // of a drag name the nodes that the shape does not keep clear of.
 export function stackShape(canvas: Canvas, stack: StackId, moving: Changes = NO_CHANGES): Shape | undefined {
   if (canvas.style === "box" || canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
-  const members = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  const around = bounds(members);
-  if (around === undefined) return undefined;
+  const blocks = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+  const head = headOf(blocks, canvas.board.stacks[stack]?.name ?? "");
+  if (head === undefined) return undefined;
+  const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
+  const around = bounds([...blocks, head.box]) ?? head.box;
   const near = { ...around, w: around.w + 4 * REACH, h: around.h + 4 * REACH };
-  const others = canvasNodes(canvas)
-    .filter((node) => node.stack !== stack && !moves(canvas, node, moving) && overlaps(node.box, near))
-    .map((node) => node.box);
+  const heads = Object.keys(canvas.board.stacks).flatMap((other) => {
+    const row = other === stack || movesStack(canvas, other, moving) ? undefined : stackHead(canvas, other)?.row;
+    return row === undefined ? [] : [row];
+  });
+  const others = [
+    ...canvasNodes(canvas)
+      .filter((node) => node.stack !== stack && !moves(canvas, node, moving))
+      .map((node) => node.box),
+    ...heads,
+  ].filter((box) => overlaps(box, near));
 
   const key = JSON.stringify([members, others].map((boxes) => boxes.map(({ x, y, w, h }) => [x, y, w, h])));
   const kept = shapes.get(key);
@@ -121,8 +137,13 @@ export function shapePath(shape: Shape, origin: Point): string {
 // block, or a collapsed stack, whose blocks move with it.
 function moves(canvas: Canvas, node: CanvasNode, moving: Changes): boolean {
   if (node.kind === "block") return Object.hasOwn(moving.positions, node.id);
-  if (Object.hasOwn(moving.points, node.id)) return true;
-  return (canvas.board.stacks[node.id]?.blocks ?? []).some((block) => Object.hasOwn(moving.positions, block));
+  return movesStack(canvas, node.id, moving);
+}
+
+// Whether the moves of a drag move the stack, or one of its blocks.
+function movesStack(canvas: Canvas, stack: StackId, moving: Changes): boolean {
+  if (Object.hasOwn(moving.points, stack)) return true;
+  return (canvas.board.stacks[stack]?.blocks ?? []).some((block) => Object.hasOwn(moving.positions, block));
 }
 
 // The shape that Bubble Sets draw around the members, clear of the others, or

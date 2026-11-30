@@ -30,7 +30,9 @@ describe.each(["compact", "normal", "loose"] as const)("a layout with the spacin
     const laid = changed(canvas, layOut(dagre, canvas, settings));
 
     expect(Object.keys(laid.positions).sort()).toEqual(Object.keys(board.blocks).sort());
-    expect(intruders(laid, gap)).toEqual([]);
+    // Making room around the heads of the stacks puts a node at the gap from
+    // a head, to within the least move that counts.
+    expect(intruders(laid, gap - 0.5)).toEqual([]);
     const boxes = Object.keys(board.stacks).flatMap((stack) => expandedBox(laid, stack) ?? []);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(overlaps(a, b, gap)).toBe(false);
     const nodes = canvasNodes(laid);

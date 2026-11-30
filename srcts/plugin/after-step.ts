@@ -55,7 +55,7 @@ import {
 import type { Box, Canvas } from "../geometry/index.ts";
 import { changePatches, entryPatches, unmovedPatches } from "../patches/index.ts";
 import { placeAdded } from "../placement/index.ts";
-import { clearStacks } from "../room/index.ts";
+import { clearEach, clearStacks } from "../room/index.ts";
 import { graphState, isCollapse, isPoint } from "../state/index.ts";
 import type { GraphState, Point, StackEntry } from "../state/index.ts";
 
@@ -109,14 +109,18 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
   };
   const boxed = prior?.layout.stack_style === "shape" && state.layout.stack_style === "box";
   const expanded = (id: StackId) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
-  const rounds = boxed
-    ? Object.keys(board.stacks)
-        .filter((id) => grown.has(id) || expanded(id))
-        .map((id) => new Set([id]))
-    : [grown].filter((stacks) => stacks.size > 0);
   const gap = gapOf(state.layout.spacing);
-  const cleared = rounds.reduce((done, stacks) => merged(done, clearStacks(changed(canvas, done), stacks, kept, gap)), NO_CHANGES);
-  const room = rounds.length === 0 ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
+  const cleared = boxed
+    ? clearEach(
+        canvas,
+        Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
+        kept,
+        gap,
+      )
+    : grown.size === 0
+      ? NO_CHANGES
+      : clearStacks(canvas, grown, kept, gap);
+  const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed, room);
 
   const pushed = (ids: Iterable<string>, of: ReadonlySet<string>) => [...ids].filter((id) => !of.has(id));
@@ -150,7 +154,8 @@ function movedStack(prior: GraphState | undefined, state: GraphState, stack: Sta
 //   covers now reaches beyond what it covered before the step, or for a
 //   collapsed stack, where its box now reaches beyond where it was. It
 //   changes them by adding or removing blocks, renaming one, or moving some
-//   of them apart from the others.
+//   of them apart from the others, and it changes the stack's head by
+//   renaming the stack.
 // So the step grows no stack that moves as one, as where someone drags it or
 // the DAG makes room, and no stack that collapses or expands.
 function grownStacks(before: Canvas, after: Canvas): Set<StackId> {
@@ -175,10 +180,12 @@ function reaches(before: Canvas, after: Canvas, stack: StackId, was: Box, now: B
   return coveredBoxes(after, stack).some((box) => !old.some((other) => within(box, other)));
 }
 
-// Whether the step changed the blocks of the stack other than by moving them
-// all by one distance: which blocks it holds, the name of one, or where some
-// of them sit against the others.
+// Whether the step changed the stack other than by moving its blocks all by
+// one distance: which blocks it holds, its name, which its head shows under
+// the stack style shape, the name of one of its blocks, or where some of
+// them sit against the others.
 function reshaped(before: Canvas, after: Canvas, stack: StackId): boolean {
+  if (before.board.stacks[stack]?.name !== after.board.stacks[stack]?.name) return true;
   const was = before.board.stacks[stack]?.blocks ?? [];
   const now = after.board.stacks[stack]?.blocks ?? [];
   if (was.length !== now.length || now.some((block) => !was.includes(block))) return true;

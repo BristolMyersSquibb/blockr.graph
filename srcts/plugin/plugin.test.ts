@@ -104,7 +104,9 @@ describe("the class's afterStep", () => {
     const state = { positions: { a: at(0, 0), b: at(400, 0) }, stacks: { s: { collapsed: 1, moved: none } } };
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
-    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, 0) }]);
+    // The stack's box held its head above block a, which reaches 20 px above
+    // the padding around a, so its middle lies 10 px above a's.
+    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, -10) }]);
   });
 
   test("drops the position of a stack that holds a block", () => {
@@ -158,6 +160,19 @@ describe("making room around the stacks that a step grows or forms", () => {
     const after = patched(boxed, patches);
     expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
     expect(afterStep(shaped, boxed, GRAPH)).toEqual([]);
+  });
+
+  test("makes room around a stack whose head a rename widens over a block", () => {
+    // The head of s starts 10 px within the padding around block a and ends
+    // 15 px right of a's middle, so block x sits 119 px right of the box of
+    // the head. Renamed, the head ends 134 px right of a's middle, where x
+    // starts.
+    const before = boardOf({ blocks: { a: "A", x: "X" }, stacks: { s: ["a"] }, state: { positions: { a: at(0, 0), x: at(150, -46) } } });
+    expect(intruders(canvasOf(before, stateOf(before)), gap - 0.5)).toEqual([]);
+    const board = { ...before, stacks: { s: { name: "A much longer name", blocks: ["a"], color: null } } };
+    const after = stepped(board, before);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["a"])).toEqual([at(0, 0)]);
   });
 
   test("moves a stack that lies in the box of another out of it, where the step switches the stack style from shape to box", () => {
@@ -248,7 +263,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
     const after = stepped(board, before);
-    expect(stateOf(after).stacks.s).toEqual(at(50, 0));
+    expect(stateOf(after).stacks.s).toEqual(at(50, -10));
     const box = shownBox(canvasOf(after, stateOf(after)), "s");
     if (box === undefined) throw new Error("no box");
     for (const block of ["a", "b"]) {

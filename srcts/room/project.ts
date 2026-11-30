@@ -23,6 +23,8 @@
 //   on its two sides along one axis, which the stack cannot open up for, the
 //   node keeps the gap from the stack's box instead, as it would from one
 //   node.
+//   Where a fixed node pushes several nodes of such a stack, the stack
+//   leaves it along one axis, the one along which it moves the least.
 // - The blocks of an expanded stack can move one by one instead. Under the
 //   stack style shape, the other nodes keep the gap from the padding around
 //   each of those blocks. Under box, no node comes into the box of such a
@@ -121,13 +123,51 @@ export function project(bodies: readonly Body[], targets: readonly Point[], gap:
     constraints[axis].set(key(axis, i, j), Math.max(kept(axis, i, j), sep));
   };
 
-  // What two bodies keep along the axis along which they sat apart.
+  // Whether the fixed body pushes the other out to what it needs, rather
+  // than keeping what the two had.
+  const pushes = (fixed: number, k: number) => {
+    const push = body(fixed).fixed;
+    if (push === "all") return true;
+    const off = apart(sat[k] ?? NONE, sat[fixed] ?? NONE);
+    return push === "inside" && off.x < 0 && off.y < 0;
+  };
+
+  // The one axis along which a stack that moves as one leaves a fixed body
+  // that pushes some of its nodes, or undefined where the body pushes none.
+  // It is the axis along which the stack moves the least to give each of
+  // those nodes what it needs, where they all sat on one side of the body,
+  // and of two that take as much, the axis along which the first of those
+  // nodes sat apart from the body. So the nodes of the stack never leave the
+  // body along two axes, which the stack could not follow, as where the head
+  // of a stack lies in the padding around a block of another.
+  const escapes = new Map<string, Axis | undefined>();
+  const escape = (group: string, fixed: number): Axis | undefined => {
+    const id = `${group}:${String(fixed)}`;
+    if (escapes.has(id)) return escapes.get(id);
+    const pushed = (groups.get(group) ?? []).filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
+    const cost = (axis: Axis) => {
+      if (new Set(pushed.map((k) => before(axis, k, fixed))).size > 1) return Infinity;
+      return Math.max(0, ...pushed.map((k) => need(k, fixed, axis) - Math.abs(at(axis, k) - at(axis, fixed))));
+    };
+    const [first] = pushed;
+    const [x, y] = [cost("x"), cost("y")];
+    const off = first === undefined ? undefined : apart(sat[first] ?? NONE, sat[fixed] ?? NONE);
+    const axis: Axis | undefined = off === undefined ? undefined : x !== y ? (x < y ? "x" : "y") : off.x >= off.y ? "x" : "y";
+    escapes.set(id, axis);
+    return axis;
+  };
+
+  // What two bodies keep along the axis along which they sat apart, or along
+  // which the stack of one of them leaves the other where the other is fixed
+  // and pushes it.
   const separation = (i: number, j: number): { axis: Axis; sep: number } => {
     const off = apart(sat[i] ?? NONE, sat[j] ?? NONE);
-    const axis: Axis = off.x >= off.y ? "x" : "y";
-    const had = Math.abs(at(axis, i) - at(axis, j));
     const push = body(i).fixed ?? body(j).fixed;
     const full = push === "all" || (push === "inside" && off.x < 0 && off.y < 0);
+    const [fixed, other] = isFixed(i) ? [i, j] : [j, i];
+    const group = full && isFixed(fixed) && !isFixed(other) ? groupOf(other) : null;
+    const axis: Axis = (group === null ? undefined : escape(group, fixed)) ?? (off.x >= off.y ? "x" : "y");
+    const had = Math.abs(at(axis, i) - at(axis, j));
     const want = need(i, j, axis);
     return { axis, sep: full ? want : Math.min(want, had) };
   };

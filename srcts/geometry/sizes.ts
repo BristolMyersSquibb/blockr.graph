@@ -52,6 +52,32 @@ export const STACK_PADDING = 20;
 export const STACK_WIDTH = 170;
 export const STACK_HEIGHT = 44;
 
+// The head of an expanded stack under the stack style shape: a row that
+// holds the button that collapses the stack and, after it, the stack's name
+// (../ui/nodes.tsx).
+// - The row is as tall as the button, 20 px.
+// - The name is a line of semi-bold 12 px text, 4 px after the button. Its
+//   width comes from its length, at 7 px for a character, and it is capped
+//   at 160 px. The DAG draws a longer name cut at that width.
+// - The stack covers the row with 10 px around it.
+// - The row starts 10 px within the padding around the stack's topmost block,
+//   so that what the stack covers around the row starts where that padding
+//   starts. The button then ends 6 px left of where a link enters the middle
+//   of the block's mark from above, and further for a block whose name is
+//   wider than its mark.
+export const HEAD_HEIGHT = 20;
+const HEAD_BUTTON = 20;
+const HEAD_GAP = 4;
+const HEAD_CHARACTER = 7;
+const HEAD_NAME_MAX = 160;
+export const HEAD_MARGIN = 10;
+export const HEAD_INDENT = HEAD_MARGIN;
+
+// The width of a stack's head with the stack's name.
+export function headWidth(name: string): number {
+  return HEAD_BUTTON + HEAD_GAP + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER));
+}
+
 // The gap between two nodes and between two ranks, for each spacing, as
 // today's presets have them.
 const GAPS: Readonly<Record<Layout["spacing"], number>> = { compact: 50, normal: 70, loose: 100 };

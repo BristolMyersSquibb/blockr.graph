@@ -14,6 +14,7 @@ import {
   coveredBoxes,
   distance,
   expandedBox,
+  headWidth,
   MARK,
   nodeChanges,
   overlaps,
@@ -24,6 +25,7 @@ import {
   STACK_HEIGHT,
   STACK_PADDING,
   STACK_WIDTH,
+  stackHead,
 } from "./index.ts";
 
 describe("the nominal size of a block's node", () => {
@@ -79,13 +81,30 @@ describe("the canvas", () => {
     expect(expandedBox(canvas, "s3")).toBeUndefined();
   });
 
-  test("covers the padding around each block of an expanded stack under the stack style shape, and its box under box", () => {
+  test("covers the padding around each block of an expanded stack and its head under the stack style shape, and its box under box", () => {
     expect(canvas.style).toBe("shape");
     const [a, b] = ["a", "b"].map((block) => boxOfBlock(canvas, block));
-    if (a === undefined || b === undefined) throw new Error("no box");
-    expect(coveredBoxes(canvas, "s1")).toEqual([padded(a, STACK_PADDING), padded(b, STACK_PADDING)]);
-    expect(coveredBoxes({ ...canvas, style: "box" }, "s1")).toEqual([expandedBox(canvas, "s1")]);
-    expect(coveredBoxes({ ...canvas, style: "box" }, "s3")).toEqual([]);
+    const head = stackHead(canvas, "s1");
+    if (a === undefined || b === undefined || head === undefined) throw new Error("no box");
+    expect(coveredBoxes(canvas, "s1")).toEqual([padded(a, STACK_PADDING), padded(b, STACK_PADDING), head.box]);
+    const boxed = { ...canvas, style: "box" } as const;
+    expect(coveredBoxes(boxed, "s1")).toEqual([padded(bounds([a, b]) ?? a, STACK_PADDING)]);
+    expect(expandedBox(boxed, "s1")).toEqual(padded(bounds([a, b]) ?? a, STACK_PADDING));
+    expect(stackHead(boxed, "s1")).toBeUndefined();
+    expect(coveredBoxes(boxed, "s3")).toEqual([]);
+  });
+
+  test("puts the head of an expanded stack above its topmost block, of two as high the leftmost, starting within its padding", () => {
+    // Blocks a and b are as high, so the head sits above a, the leftmost.
+    // Its row is centred on the top edge of the padding around a, 26 + 20 =
+    // 46 px above a's middle, and starts 10 px within that padding.
+    const head = stackHead(canvas, "s1");
+    expect(head?.row).toEqual({ x: -36 + 10 + headWidth("s1") / 2, y: -46, w: headWidth("s1"), h: 20 });
+    expect(head?.box).toEqual(padded(head?.row ?? { x: 0, y: 0, w: 0, h: 0 }, 10));
+    // The stack's box holds the head, which reaches 20 px above the padding.
+    expect(expandedBox(canvas, "s1")).toMatchObject({ y: -10, h: 112 });
+    expect(stackHead(canvas, "s2")).toBeUndefined();
+    expect(stackHead(canvas, "s3")).toBeUndefined();
   });
 
   test("shows each block with a position but those of collapsed stacks, then each stack shown as one box", () => {

@@ -289,11 +289,14 @@
  * A stack: a shape or a box behind its blocks in its colour, as the layout's
  * stack style has it, or the small box of a collapsed stack or of a stack
  * that holds no block, which holds its name and the number of its blocks.
- * The name of an expanded stack sits above the topmost of its blocks under
- * the stack style shape, and above its box under box.
+ * Under the stack style shape, an expanded stack's head sits inside its
+ * shape, above the topmost of its blocks: the button that collapses the
+ * stack, then its name, where the DAG places them (../../ui/elements.ts).
+ * Under box, its name sits above its box, and its button in the box's top
+ * right corner.
  * Under shape, the node of an expanded stack takes no pointer, so that a
  * press beside its shape lands on what lies under it, while the shape and
- * the name take it.
+ * the head take it.
  */
 .blockr-graph-stack {
   position: relative;
@@ -343,13 +346,21 @@
 .blockr-graph-stack-head {
   position: absolute;
   bottom: 100%;
-  left: calc(var(--blockr-graph-stack-name-at) + 4px);
+  left: 4px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  max-width: calc(100% - var(--blockr-graph-stack-name-at) - 8px);
+  gap: 4px;
+  max-width: calc(100% - 8px);
   margin-bottom: 3px;
   pointer-events: auto;
+}
+
+.blockr-graph-stack[data-style="shape"] .blockr-graph-stack-head {
+  bottom: auto;
+  box-sizing: border-box;
+  height: 20px;
+  max-width: none;
+  margin-bottom: 0;
 }
 
 .blockr-graph-stack-name {

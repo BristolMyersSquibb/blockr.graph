@@ -19,9 +19,10 @@
 // holds no block, is one node of its box, whose blocks move with it by one
 // distance. An expanded stack moves as one as the stack style has it:
 // - Under shape, it is a node for each of its blocks, the block's box with
-//   the padding, which its shape holds (../shape), and those nodes move by
-//   one distance (./project.ts). So the nodes around the stack keep the gap
-//   from the padding around its blocks, rather than from its box.
+//   the padding, and a node of the box of its head, which its shape holds
+//   (../shape). Those nodes move by one distance (./project.ts). So the nodes
+//   around the stack keep the gap from the padding around its blocks and
+//   from its head, rather than from its box.
 // - Under box, it is one node of its box.
 // The blocks of an expanded stack that holds a block that the step adds
 // move one by one instead, as blocks in no stack do, so that they make room
@@ -30,8 +31,10 @@
 import type { BlockId, StackId } from "@blockr/core";
 import {
   canvasNodes,
+  changed,
   coveredBoxes,
   expandedBox,
+  merged,
   NO_CHANGES,
   nodeChanges,
   overlaps,
@@ -40,6 +43,7 @@ import {
   shownBox,
   STACK_PADDING,
   stackBoxAt,
+  stackHead,
 } from "../geometry/index.ts";
 import type { Box, Canvas, CanvasNode, Changes } from "../geometry/index.ts";
 import type { Point } from "../state/index.ts";
@@ -152,6 +156,19 @@ export function clearStacks(
   return crowded ? pushing(canvas, nodes, push, gap) : NO_CHANGES;
 }
 
+// Making room around each of the stacks in turn, in the order given, as
+// clearStacks() does around one, on the canvas that the turns before leave.
+// So a stack that lies in what another covers moves out of it, which making
+// room around both at once would not do, since it holds both where they are.
+export function clearEach(
+  canvas: Canvas,
+  stacks: readonly StackId[],
+  kept: { readonly blocks: ReadonlySet<BlockId>; readonly stacks: ReadonlySet<StackId> },
+  gap: number,
+): Changes {
+  return stacks.reduce((done, stack) => merged(done, clearStacks(changed(canvas, done), new Set([stack]), kept, gap)), NO_CHANGES);
+}
+
 // The changes of the nodes that move as the fixed nodes push them, from
 // where each sits, each fixed node pushing as `push` gives.
 function pushing(canvas: Canvas, nodes: readonly RoomNode[], push: (node: RoomNode) => Push | undefined, gap: number): Changes {
@@ -160,15 +177,24 @@ function pushing(canvas: Canvas, nodes: readonly RoomNode[], push: (node: RoomNo
 }
 
 // A node that making room moves: a node that the DAG shows, the box of an
-// expanded stack under the stack style box, or the box of a block of an
-// expanded stack that moves as one under shape, with the padding, where
-// `asOne` holds.
-interface RoomNode extends CanvasNode {
-  readonly asOne: boolean;
+// expanded stack under the stack style box, or under shape the box of a
+// block of an expanded stack that moves as one, with the padding, where
+// `asOne` holds, or the box of the stack's head.
+type RoomNode = (CanvasNode & { readonly asOne: boolean }) | HeadNode;
+
+// The head of an expanded stack under the stack style shape, which moves as
+// one with the stack's blocks and sets no position itself.
+interface HeadNode {
+  readonly kind: "head";
+  readonly id: StackId;
+  readonly box: Box;
+  readonly stack: StackId;
+  readonly asOne: true;
 }
 
-// The stack that the node moves as one with: the stack of a stack's node, or
-// of the box of one of its blocks, or null for a block that moves on its own.
+// The stack that the node moves as one with: the stack of a stack's node, of
+// the box of one of its blocks or of its head, or null for a block that
+// moves on its own.
 function asStack(node: RoomNode): StackId | null {
   if (node.kind === "stack") return node.id;
   return node.asOne ? node.stack : null;
@@ -178,10 +204,11 @@ function asStack(node: RoomNode): StackId | null {
 // it: each block in no stack, each collapsed stack and each stack that holds
 // no block as one node of its box, and each expanded stack as the stack
 // style has it. Under shape, each block of the stack is a node of the
-// block's box with the padding, and those nodes move as one. Under box, the
-// stack is one node of its box. An expanded stack that `split` names gives
-// its blocks as nodes of their own instead, as the DAG shows them, which
-// move one by one.
+// block's box with the padding, and its head a node of its box, and those
+// nodes move as one. Under box, the stack is one node of its box. An
+// expanded stack that `split` names gives its blocks as nodes of their own
+// instead, as the DAG shows them, which move one by one, and its head no
+// node, since the DAG places the head anew once they have moved.
 function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): RoomNode[] {
   const whole = (stack: StackId) => canvas.style === "box" && !split.has(stack);
   const blocks = canvasNodes(canvas).flatMap((node): RoomNode[] => {
@@ -189,17 +216,21 @@ function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): Roo
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
     return whole(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
+  const heads = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
+    const head = split.has(stack) ? undefined : stackHead(canvas, stack);
+    return head === undefined ? [] : [{ kind: "head", id: stack, box: head.box, stack, asOne: true }];
+  });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
     const expanded = !canvas.collapsed.has(stack) && canvas.points[stack] === undefined;
     if (expanded && !whole(stack)) return [];
     const box = shownBox(canvas, stack);
     return box === undefined ? [] : [{ kind: "stack", id: stack, box, stack, asOne: false }];
   });
-  return [...blocks, ...stacks];
+  return [...blocks, ...heads, ...stacks];
 }
 
 function bodyOf(node: RoomNode, fixed?: Push): Body {
-  const holder = node.kind === "block" ? node.stack : null;
+  const holder = node.kind === "stack" ? null : node.stack;
   return { ...node.box, holder, ...(node.asOne ? { asOne: true } : {}), ...(fixed === undefined ? {} : { fixed }) };
 }
 
@@ -209,7 +240,8 @@ function fixedBox(box: Box, push: Push): Body {
 
 // The changes of the nodes that the places move, in the order of the nodes,
 // but for those that `skip` names by their index. The blocks of a stack that
-// moves as one all move as its first block moves, which they move with.
+// moves as one all move as its first block moves, which they move with, and
+// its head sets no position.
 function changesOf(canvas: Canvas, nodes: readonly RoomNode[], places: readonly Point[], skip?: (i: number) => boolean): Changes {
   const positions: Record<BlockId, Point> = {};
   const points: Record<StackId, Point> = {};
@@ -217,11 +249,11 @@ function changesOf(canvas: Canvas, nodes: readonly RoomNode[], places: readonly 
   for (const [i, node] of nodes.entries()) {
     const place = places[i];
     if (place === undefined || skip?.(i) === true) continue;
-    const stack = node.kind === "block" ? asStack(node) : null;
+    const stack = node.kind === "stack" ? null : asStack(node);
     const first = stack === null ? undefined : moves.get(stack);
     const [dx, dy] = first === undefined ? [place.x - node.box.x, place.y - node.box.y] : [first.x, first.y];
     if (stack !== null && first === undefined) moves.set(stack, { x: dx, y: dy });
-    if (Math.hypot(dx, dy) < LEAST) continue;
+    if (node.kind === "head" || Math.hypot(dx, dy) < LEAST) continue;
     const changes = nodeChanges(canvas, node, shifted(node.box, dx, dy));
     Object.assign(positions, changes.positions);
     Object.assign(points, changes.points);

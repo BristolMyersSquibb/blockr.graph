@@ -28,10 +28,10 @@
 // - A stack draws in the colour that core keeps on it, or in the colour of
 //   borders where it has none, a default of the DAG's own. How an expanded
 //   stack draws depends on the layout's stack style:
-//   - Under shape, it draws its shape around its blocks (../shape), with its
-//     name above the topmost of them. Only the shape and the name take the
-//     pointer, so that a press beside the shape lands on what lies under it.
-//     Its button sits beside its name.
+//   - Under shape, it draws its shape around its blocks (../shape), and its
+//     head inside the shape, above the topmost of them: its button, then its
+//     name. Only the shape and the head take the pointer, so that a press
+//     beside the shape lands on what lies under it.
 //   - Under box, it draws its box around its blocks, with its name above the
 //     box, and all of the box takes the pointer. Its button sits in the box's
 //     top right corner.
@@ -194,16 +194,16 @@ function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
       data-shows={data.shows}
       data-style={data.style}
       data-selected={selected ? "" : undefined}
-      style={{ "--blockr-graph-stack-color": color, "--blockr-graph-stack-name-at": `${String(data.nameAt)}px` } as CSSProperties}
+      style={{ "--blockr-graph-stack-color": color } as CSSProperties}
     >
-      {data.shows === "expanded" && data.style === "shape" ? (
+      {data.shows === "expanded" && data.head !== null ? (
         <>
           <svg className="blockr-graph-stack-shape" aria-hidden="true">
             <path d={data.shape} />
           </svg>
-          <span className="blockr-graph-stack-head">
-            <span className="blockr-graph-stack-name">{data.name}</span>
+          <span className="blockr-graph-stack-head" style={{ left: data.head.x, top: data.head.y, width: data.head.width }}>
             {collapse}
+            <span className="blockr-graph-stack-name">{data.name}</span>
           </span>
         </>
       ) : data.shows === "expanded" ? (

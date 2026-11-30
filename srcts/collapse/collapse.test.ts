@@ -115,8 +115,9 @@ test("moves another stack whose block lies in the padding around a block of a st
 });
 
 test("leaves another stack that lies in the box of a stack that expands, but in the padding around none of its blocks, where it is", () => {
-  // Block c sits 28 px below the padding around block a.
-  const board = crossing(100);
+  // The head of the stack t, above block c, sits 8 px below the padding
+  // around block a.
+  const board = crossing(120);
   const open = withState(board, folded(stateOf(board), expand(board, stateOf(board), "s")));
   expect(stateOf(open).positions).toEqual(stateOf(board).positions);
 });

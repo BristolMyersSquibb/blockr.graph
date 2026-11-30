@@ -540,6 +540,16 @@ var BLOCK_HEIGHT = MARK + NAME_OFFSET + NAME_HEIGHT;
 var STACK_PADDING = 20;
 var STACK_WIDTH = 170;
 var STACK_HEIGHT = 44;
+var HEAD_HEIGHT = 20;
+var HEAD_BUTTON = 20;
+var HEAD_GAP = 4;
+var HEAD_CHARACTER = 7;
+var HEAD_NAME_MAX = 160;
+var HEAD_MARGIN = 10;
+var HEAD_INDENT = HEAD_MARGIN;
+function headWidth(name) {
+  return HEAD_BUTTON + HEAD_GAP + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER));
+}
 var GAPS = { compact: 50, normal: 70, loose: 100 };
 function gapOf(spacing) {
   return GAPS[spacing];
@@ -583,18 +593,35 @@ function boxOfBlock(canvas, block) {
   return point === void 0 || name === void 0 ? void 0 : blockBox(point, name);
 }
 function expandedBox(canvas, stack2) {
-  const blocks = canvas.board.stacks[stack2]?.blocks ?? [];
-  const box = bounds(blocks.flatMap((block) => boxOfBlock(canvas, block) ?? []));
-  return box === void 0 ? void 0 : padded(box, STACK_PADDING);
+  return bounds(coveredBoxes(canvas, stack2));
 }
-function covered(style, blocks) {
-  if (style === "shape") return blocks.map((box2) => padded(box2, STACK_PADDING));
+function headOf(blocks, name) {
+  const top = (box) => box.y - box.h / 2;
+  const left = (box) => box.x - box.w / 2;
+  const [first] = [...blocks].sort((a, b) => top(a) - top(b) || left(a) - left(b));
+  if (first === void 0) return void 0;
+  const padding = padded(first, STACK_PADDING);
+  const w = headWidth(name);
+  const row = { x: left(padding) + HEAD_INDENT + w / 2, y: top(padding), w, h: HEAD_HEIGHT };
+  return { row, box: padded(row, HEAD_MARGIN) };
+}
+function covered(style, blocks, name) {
+  if (style === "shape") {
+    const head = headOf(blocks, name);
+    return [...blocks.map((box2) => padded(box2, STACK_PADDING)), ...head === void 0 ? [] : [head.box]];
+  }
   const box = bounds(blocks);
   return box === void 0 ? [] : [padded(box, STACK_PADDING)];
 }
+function blockBoxes(canvas, stack2) {
+  return (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+}
 function coveredBoxes(canvas, stack2) {
-  const blocks = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  return covered(canvas.style, blocks);
+  return covered(canvas.style, blockBoxes(canvas, stack2), canvas.board.stacks[stack2]?.name ?? "");
+}
+function stackHead(canvas, stack2) {
+  if (canvas.style === "box" || canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
+  return headOf(blockBoxes(canvas, stack2), canvas.board.stacks[stack2]?.name ?? "");
 }
 function shownBox(canvas, stack2) {
   const point = canvas.points[stack2];
@@ -715,7 +742,9 @@ function stackBoxes(canvas, nodes, isAdded) {
     if (node.kind !== "block" || node.stack === null || isAdded(node) || canvas.collapsed.has(node.stack)) continue;
     held.set(node.stack, [...held.get(node.stack) ?? [], node.box]);
   }
-  return [...held].flatMap(([stack2, boxes]) => covered(canvas.style, boxes).map((box) => [stack2, box]));
+  return [...held].flatMap(
+    ([stack2, boxes]) => covered(canvas.style, boxes, canvas.board.stacks[stack2]?.name ?? "").map((box) => [stack2, box])
+  );
 }
 function* rings(step) {
   yield [0, 0];
@@ -815,12 +844,36 @@ function project(bodies, targets, gap, style, smoothing = 1) {
   const keep = (axis, i, j, sep) => {
     constraints[axis].set(key(axis, i, j), Math.max(kept2(axis, i, j), sep));
   };
+  const pushes = (fixed, k) => {
+    const push = body(fixed).fixed;
+    if (push === "all") return true;
+    const off = apart(sat[k] ?? NONE, sat[fixed] ?? NONE);
+    return push === "inside" && off.x < 0 && off.y < 0;
+  };
+  const escapes = /* @__PURE__ */ new Map();
+  const escape = (group, fixed) => {
+    const id = `${group}:${String(fixed)}`;
+    if (escapes.has(id)) return escapes.get(id);
+    const pushed = (groups.get(group) ?? []).filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
+    const cost = (axis2) => {
+      if (new Set(pushed.map((k) => before(axis2, k, fixed))).size > 1) return Infinity;
+      return Math.max(0, ...pushed.map((k) => need(k, fixed, axis2) - Math.abs(at2(axis2, k) - at2(axis2, fixed))));
+    };
+    const [first] = pushed;
+    const [x, y] = [cost("x"), cost("y")];
+    const off = first === void 0 ? void 0 : apart(sat[first] ?? NONE, sat[fixed] ?? NONE);
+    const axis = off === void 0 ? void 0 : x !== y ? x < y ? "x" : "y" : off.x >= off.y ? "x" : "y";
+    escapes.set(id, axis);
+    return axis;
+  };
   const separation = (i, j) => {
     const off = apart(sat[i] ?? NONE, sat[j] ?? NONE);
-    const axis = off.x >= off.y ? "x" : "y";
-    const had = Math.abs(at2(axis, i) - at2(axis, j));
     const push = body(i).fixed ?? body(j).fixed;
     const full = push === "all" || push === "inside" && off.x < 0 && off.y < 0;
+    const [fixed, other] = isFixed(i) ? [i, j] : [j, i];
+    const group = full && isFixed(fixed) && !isFixed(other) ? groupOf(other) : null;
+    const axis = (group === null ? void 0 : escape(group, fixed)) ?? (off.x >= off.y ? "x" : "y");
+    const had = Math.abs(at2(axis, i) - at2(axis, j));
     const want = need(i, j, axis);
     return { axis, sep: full ? want : Math.min(want, had) };
   };
@@ -1044,6 +1097,9 @@ function clearStacks(canvas, stacks, kept2, gap) {
   const crowded = nodes.some((node) => push(node) === void 0 && grown.some((box) => overlaps(node.box, box, gap - LEAST)));
   return crowded ? pushing(canvas, nodes, push, gap) : NO_CHANGES;
 }
+function clearEach(canvas, stacks, kept2, gap) {
+  return stacks.reduce((done, stack2) => merged(done, clearStacks(changed(canvas, done), /* @__PURE__ */ new Set([stack2]), kept2, gap)), NO_CHANGES);
+}
 function pushing(canvas, nodes, push, gap) {
   const bodies = nodes.map((node) => bodyOf(node, push(node)));
   return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style), (i) => bodies[i]?.fixed !== void 0);
@@ -1059,16 +1115,20 @@ function roomNodes(canvas, split = /* @__PURE__ */ new Set()) {
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
     return whole2(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
+  const heads = Object.keys(canvas.board.stacks).flatMap((stack2) => {
+    const head = split.has(stack2) ? void 0 : stackHead(canvas, stack2);
+    return head === void 0 ? [] : [{ kind: "head", id: stack2, box: head.box, stack: stack2, asOne: true }];
+  });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack2) => {
     const expanded = !canvas.collapsed.has(stack2) && canvas.points[stack2] === void 0;
     if (expanded && !whole2(stack2)) return [];
     const box = shownBox(canvas, stack2);
     return box === void 0 ? [] : [{ kind: "stack", id: stack2, box, stack: stack2, asOne: false }];
   });
-  return [...blocks, ...stacks];
+  return [...blocks, ...heads, ...stacks];
 }
 function bodyOf(node, fixed) {
-  const holder = node.kind === "block" ? node.stack : null;
+  const holder = node.kind === "stack" ? null : node.stack;
   return { ...node.box, holder, ...node.asOne ? { asOne: true } : {}, ...fixed === void 0 ? {} : { fixed } };
 }
 function fixedBox(box, push) {
@@ -1081,11 +1141,11 @@ function changesOf(canvas, nodes, places, skip) {
   for (const [i, node] of nodes.entries()) {
     const place = places[i];
     if (place === void 0 || skip?.(i) === true) continue;
-    const stack2 = node.kind === "block" ? asStack(node) : null;
+    const stack2 = node.kind === "stack" ? null : asStack(node);
     const first = stack2 === null ? void 0 : moves3.get(stack2);
     const [dx, dy] = first === void 0 ? [place.x - node.box.x, place.y - node.box.y] : [first.x, first.y];
     if (stack2 !== null && first === void 0) moves3.set(stack2, { x: dx, y: dy });
-    if (Math.hypot(dx, dy) < LEAST) continue;
+    if (node.kind === "head" || Math.hypot(dx, dy) < LEAST) continue;
     const changes = nodeChanges(canvas, node, shifted(node.box, dx, dy));
     Object.assign(positions, changes.positions);
     Object.assign(points2, changes.points);
@@ -1501,7 +1561,10 @@ function layOut(dagre, canvas, settings) {
       if (point !== void 0) positions[block] = { x: point.x + dx, y: point.y + dy };
     }
   }
-  return { positions, points: points2 };
+  const laid = { positions, points: points2 };
+  if (canvas.style !== "shape") return laid;
+  const expanded = Object.entries(board.stacks).flatMap(([id, stack2]) => stack2.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []);
+  return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, gap));
 }
 function blockNode(block) {
   return `block:${block}`;
@@ -1866,10 +1929,14 @@ function afterStep(board, before, plugin) {
   };
   const boxed = prior?.layout.stack_style === "shape" && state.layout.stack_style === "box";
   const expanded = (id) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
-  const rounds = boxed ? Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)).map((id) => /* @__PURE__ */ new Set([id])) : [grown].filter((stacks) => stacks.size > 0);
   const gap = gapOf(state.layout.spacing);
-  const cleared = rounds.reduce((done, stacks) => merged(done, clearStacks(changed(canvas, done), stacks, kept2, gap)), NO_CHANGES);
-  const room = rounds.length === 0 ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
+  const cleared = boxed ? clearEach(
+    canvas,
+    Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
+    kept2,
+    gap
+  ) : grown.size === 0 ? NO_CHANGES : clearStacks(canvas, grown, kept2, gap);
+  const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed2, room);
   const pushed = (ids, of) => [...ids].filter((id) => !of.has(id));
   return [
@@ -1906,6 +1973,7 @@ function reaches(before, after, stack2, was, now) {
   return coveredBoxes(after, stack2).some((box) => !old.some((other) => within(box, other)));
 }
 function reshaped(before, after, stack2) {
+  if (before.board.stacks[stack2]?.name !== after.board.stacks[stack2]?.name) return true;
   const was = before.board.stacks[stack2]?.blocks ?? [];
   const now = after.board.stacks[stack2]?.blocks ?? [];
   if (was.length !== now.length || now.some((block) => !was.includes(block))) return true;
@@ -2189,11 +2257,20 @@ var OPTIONS = {
 var shapes = /* @__PURE__ */ new Map();
 function stackShape(canvas, stack2, moving = NO_CHANGES) {
   if (canvas.style === "box" || canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
-  const members = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  const around = bounds(members);
-  if (around === void 0) return void 0;
+  const blocks = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+  const head = headOf(blocks, canvas.board.stacks[stack2]?.name ?? "");
+  if (head === void 0) return void 0;
+  const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
+  const around = bounds([...blocks, head.box]) ?? head.box;
   const near = { ...around, w: around.w + 4 * REACH3, h: around.h + 4 * REACH3 };
-  const others = canvasNodes(canvas).filter((node) => node.stack !== stack2 && !moves2(canvas, node, moving) && overlaps(node.box, near)).map((node) => node.box);
+  const heads = Object.keys(canvas.board.stacks).flatMap((other) => {
+    const row = other === stack2 || movesStack(canvas, other, moving) ? void 0 : stackHead(canvas, other)?.row;
+    return row === void 0 ? [] : [row];
+  });
+  const others = [
+    ...canvasNodes(canvas).filter((node) => node.stack !== stack2 && !moves2(canvas, node, moving)).map((node) => node.box),
+    ...heads
+  ].filter((box) => overlaps(box, near));
   const key = JSON.stringify([members, others].map((boxes) => boxes.map(({ x, y, w, h }) => [x, y, w, h])));
   const kept2 = shapes.get(key);
   if (kept2 !== void 0) {
@@ -2223,8 +2300,11 @@ function shapePath(shape, origin) {
 }
 function moves2(canvas, node, moving) {
   if (node.kind === "block") return Object.hasOwn(moving.positions, node.id);
-  if (Object.hasOwn(moving.points, node.id)) return true;
-  return (canvas.board.stacks[node.id]?.blocks ?? []).some((block) => Object.hasOwn(moving.positions, block));
+  return movesStack(canvas, node.id, moving);
+}
+function movesStack(canvas, stack2, moving) {
+  if (Object.hasOwn(moving.points, stack2)) return true;
+  return (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => Object.hasOwn(moving.positions, block));
 }
 function drawn(members, others) {
   const rect = (box) => ({ x: box.x - box.w / 2, y: box.y - box.h / 2, width: box.w, height: box.h });
@@ -2311,6 +2391,7 @@ function elementsOf(drawing) {
     const handles = shows === "collapsed" ? stackHandles(box, links, stackNode2(id)) : [];
     const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
     const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : void 0;
+    const head = shape === void 0 ? void 0 : stackHead(canvas, id)?.row;
     stackNodes.push({
       id: stackNode2(id),
       type: "stack",
@@ -2330,7 +2411,7 @@ function elementsOf(drawing) {
         shows,
         handles,
         shape: shape === void 0 ? "" : shapePath(shape, corner),
-        nameAt: shape === void 0 ? 0 : nameAt(canvas, id, corner),
+        head: head === void 0 ? null : { x: head.x - head.w / 2 - corner.x, y: head.y - head.h / 2 - corner.y, width: head.w },
         style: canvas.style
       }
     });
@@ -2375,13 +2456,6 @@ function elementsOf(drawing) {
     };
   });
   return { nodes, edges };
-}
-function nameAt(canvas, stack2, corner) {
-  const boxes = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  const top = (box) => box.y - box.h / 2;
-  const left = (box) => box.x - box.w / 2;
-  const [first] = boxes.sort((a, b) => top(a) - top(b) || left(a) - left(b));
-  return first === void 0 ? 0 : Math.max(0, left(first) - STACK_PADDING - corner.x);
 }
 function whole(box) {
   return { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) };
@@ -2864,12 +2938,12 @@ function DrawnStack({ data, selected }) {
       "data-shows": data.shows,
       "data-style": data.style,
       "data-selected": selected ? "" : void 0,
-      style: { "--blockr-graph-stack-color": color, "--blockr-graph-stack-name-at": `${String(data.nameAt)}px` },
-      children: data.shows === "expanded" && data.style === "shape" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
+      style: { "--blockr-graph-stack-color": color },
+      children: data.shows === "expanded" && data.head !== null ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
-        /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-head", children: [
-          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
-          collapse2
+        /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-head", style: { left: data.head.x, top: data.head.y, width: data.head.width }, children: [
+          collapse2,
+          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name })
         ] })
       ] }) : data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-head", children: /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }) }),

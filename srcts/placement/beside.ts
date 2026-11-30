@@ -57,7 +57,9 @@ function stackBoxes(canvas: Canvas, nodes: readonly CanvasNode[], isAdded: (node
     if (node.kind !== "block" || node.stack === null || isAdded(node) || canvas.collapsed.has(node.stack)) continue;
     held.set(node.stack, [...(held.get(node.stack) ?? []), node.box]);
   }
-  return [...held].flatMap(([stack, boxes]) => covered(canvas.style, boxes).map((box): [string, Box] => [stack, box]));
+  return [...held].flatMap(([stack, boxes]) =>
+    covered(canvas.style, boxes, canvas.board.stacks[stack]?.name ?? "").map((box): [string, Box] => [stack, box]),
+  );
 }
 
 // The offsets of the spots, ring by ring, each ring one step further out.

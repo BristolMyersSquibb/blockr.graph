@@ -5,5 +5,5 @@
 export { closePairs } from "./pairs.ts";
 export { project } from "./project.ts";
 export type { Body, Push } from "./project.ts";
-export { clearBox, clearStacks, closeUp, makeRoom } from "./room.ts";
+export { clearBox, clearEach, clearStacks, closeUp, makeRoom } from "./room.ts";
 export type { Added } from "./room.ts";
