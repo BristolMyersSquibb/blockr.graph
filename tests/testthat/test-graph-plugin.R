@@ -70,7 +70,8 @@ test_that("R writes the empty parts of the default state as JSON objects", {
             "spacing": "normal",
             "placement": "repulsion",
             "snap": false,
-            "snap_size": 20
+            "snap_size": 20,
+            "stack_style": "shape"
           }
         },
         "version": 1
@@ -95,7 +96,8 @@ test_that("R writes the positions, the collapsed stacks and the layout", {
           spacing = "compact",
           placement = "beside",
           snap = TRUE,
-          snap_size = 10
+          snap_size = 10,
+          stack_style = "box"
         ),
         collapsed = "s1"
       )
@@ -120,7 +122,8 @@ test_that("R writes the positions, the collapsed stacks and the layout", {
             "spacing": "compact",
             "placement": "beside",
             "snap": true,
-            "snap_size": 10
+            "snap_size": 10,
+            "stack_style": "box"
           }
         },
         "version": 1

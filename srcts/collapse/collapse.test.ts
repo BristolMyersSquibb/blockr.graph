@@ -29,15 +29,18 @@ function laidOut(shape: keyof typeof SHAPES, layout: Layout): Board {
   return withState(stacked, { positions: laid.positions, layout });
 }
 
-const layouts: Layout[] = (["TB", "LR"] as const).map((direction) => ({
-  direction,
-  spacing: "normal",
-  placement: "repulsion",
-  snap: false,
-  snap_size: 20,
-}));
+const layouts: Layout[] = (["TB", "LR"] as const).flatMap((direction) =>
+  (["shape", "box"] as const).map((stack_style) => ({
+    direction,
+    spacing: "normal",
+    placement: "repulsion",
+    snap: false,
+    snap_size: 20,
+    stack_style,
+  })),
+);
 
-describe.each(layouts)("collapsing and expanding stacks laid out $direction", (layout) => {
+describe.each(layouts)("collapsing and expanding stacks laid out $direction, drawn as a $stack_style", (layout) => {
   const gap = gapOf(layout.spacing);
 
   test.each(["small", "square", "wide", "deep"] as const)("on a %s board, each stack in turn", (shape) => {

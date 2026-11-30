@@ -45,6 +45,7 @@ describe("the projection", () => {
       ],
       [{ x: 40, y: 0 }, { x: 0, y: 0 }],
       gap,
+      "shape",
     );
     expect(moved?.x).toBeCloseTo(32 + gap);
     expect(moved?.y).toBeCloseTo(0);
@@ -58,6 +59,7 @@ describe("the projection", () => {
       ],
       [{ x: 0, y: 0 }, { x: 0, y: 0 }],
       gap,
+      "shape",
     );
     expect(moved?.x).toBeCloseTo(40);
   });
@@ -69,7 +71,7 @@ describe("the projection", () => {
 
   test("moves the blocks of a stack that moves as one by one distance", () => {
     const bodies = [padded(0, 0), padded(0, 150), pusher(-60, 0)];
-    const [first, second] = project(bodies, bodies, gap);
+    const [first, second] = project(bodies, bodies, gap, "shape");
     // The fixed node pushes the first block to the gap beside it, 16 + 70 +
     // 36 = 122 px from its middle, and the second block moves with it.
     expect(first?.x).toBeCloseTo(-60 + 122);
@@ -82,7 +84,7 @@ describe("the projection", () => {
     // corner of the L, in the stack's box, but a gap from each block's
     // padding.
     const bodies = [padded(0, 0), padded(0, 200), padded(200, 200), pusher(200, 0)];
-    const places = project(bodies, bodies, gap);
+    const places = project(bodies, bodies, gap, "shape");
     expect(places.slice(0, 3)).toEqual([
       { x: 0, y: 0 },
       { x: 0, y: 200 },
@@ -95,10 +97,32 @@ describe("the projection", () => {
     // 244 px apart, so it would take 2 * (26 + 70 + 46) = 284 px to keep the
     // gap from both. The stack moves aside instead, by 16 + 70 + 36 = 122 px.
     const bodies = [padded(0, 0), padded(0, 244), pusher(0, 122)];
-    const [first, second] = project(bodies, bodies, gap);
+    const [first, second] = project(bodies, bodies, gap, "shape");
     expect(Math.abs(first?.x ?? 0)).toBeCloseTo(122);
     expect(second?.x).toBeCloseTo(first?.x ?? 0);
     expect([first?.y, second?.y]).toEqual([0, 244]);
+  });
+
+  test("keeps a node out of the box of a stack whose blocks move one by one under the stack style box, but not under shape", () => {
+    // The blocks p and q of the stack s move one by one, 300 px apart, and the
+    // fixed node pushes node n down between them, to 48 px above their
+    // middles, into the stack's box.
+    const block = (x: number) => ({ x, y: 0, w: 32, h: 52, holder: "s" });
+    const bodies = [block(0), block(300), { x: 150, y: -140, w: 32, h: 52, holder: null }, pusher(150, -170)];
+    const [p, q, n] = project(bodies, bodies, gap, "box");
+    expect(n?.y).toBeCloseTo(-48);
+    // So the stack's blocks move down, to keep n as far from them as it sat,
+    // 140 px.
+    expect((p?.y ?? 0) - (n?.y ?? 0)).toBeGreaterThanOrEqual(140 - 0.5);
+    expect(q?.y).toBeCloseTo(p?.y ?? 0);
+    // Under shape, n keeps the gap from the padding around each block, which
+    // it does between them, so the blocks stay.
+    const [p2, q2, n2] = project(bodies, bodies, gap, "shape");
+    expect([p2, q2]).toEqual([
+      { x: 0, y: 0 },
+      { x: 300, y: 0 },
+    ]);
+    expect(n2?.y).toBeCloseTo(-48);
   });
 
   test("keeps two nodes in their order along an axis along which they sat apart", () => {
@@ -109,6 +133,7 @@ describe("the projection", () => {
       ],
       [{ x: 300, y: 0 }, { x: 200, y: 0 }],
       gap,
+      "shape",
     );
     expect((places[1]?.x ?? 0) - (places[0]?.x ?? 0)).toBeGreaterThanOrEqual(32 + gap - 0.5);
   });
@@ -130,12 +155,16 @@ describe("making room for what Repulsion places", () => {
   }
 
   test.each([
-    ["square", "TB"],
-    ["square", "LR"],
-    ["wide", "TB"],
-    ["deep", "LR"],
-  ] as const)("on a %s board laid out %s, beside the most crowded block", (shape, direction) => {
-    const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 };
+    ["square", "TB", "shape"],
+    ["square", "LR", "shape"],
+    ["wide", "TB", "shape"],
+    ["deep", "LR", "shape"],
+    ["square", "TB", "box"],
+    ["square", "LR", "box"],
+    ["wide", "TB", "box"],
+    ["deep", "LR", "box"],
+  ] as const)("on a %s board laid out %s, with stacks drawn as a %s, beside the most crowded block", (shape, direction, stack_style) => {
+    const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style };
     const gap = gapOf("normal");
     const laid = laidOut(shape, layout);
     const state = stateOf(laid);

@@ -286,11 +286,14 @@
 }
 
 /*
- * A stack: a shape behind its blocks in its colour, with its name above the
- * topmost of them, or the small box of a collapsed stack or of a stack that
- * holds no block, which holds its name and the number of its blocks.
- * The node of an expanded stack takes no pointer, so that a press beside its
- * shape lands on what lies under it, while the shape and the name take it.
+ * A stack: a shape or a box behind its blocks in its colour, as the layout's
+ * stack style has it, or the small box of a collapsed stack or of a stack
+ * that holds no block, which holds its name and the number of its blocks.
+ * The name of an expanded stack sits above the topmost of its blocks under
+ * the stack style shape, and above its box under box.
+ * Under shape, the node of an expanded stack takes no pointer, so that a
+ * press beside its shape lands on what lies under it, while the shape and
+ * the name take it.
  */
 .blockr-graph-stack {
   position: relative;
@@ -302,7 +305,7 @@
   background: color-mix(in oklab, var(--blockr-graph-stack-color) 7%, transparent);
 }
 
-.blockr-graph-stack[data-shows="expanded"] {
+.blockr-graph-stack[data-shows="expanded"][data-style="shape"] {
   border: none;
   background: none;
 }
@@ -311,7 +314,7 @@
   border-style: dashed;
 }
 
-.blockr-graph-stack[data-selected]:not([data-shows="expanded"]) {
+.blockr-graph-stack[data-selected]:not([data-shows="expanded"][data-style="shape"]) {
   outline: 2px solid var(--bk-color-primary);
   outline-offset: 2px;
 }

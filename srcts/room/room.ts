@@ -4,24 +4,25 @@
 //
 // - Around a stack that collapses, each node's target closes up on it.
 // - Around a stack that expands, each node's target is where it sits, and
-//   the stack stays where it is, so that what lies in the padding around one
-//   of its blocks moves out.
+//   the stack stays where it is, so that what lies in what the stack covers
+//   moves out (../geometry).
 // - For what Repulsion places, each node's target is where it sits, and what
 //   the step adds stays where it starts, so that what lies within the gap of
 //   it moves off it.
-// - For the stacks whose shapes a step grew or formed, each node's target is
-//   where it sits, and each of those stacks stays where it is, so that what
-//   lies in the padding around one of its blocks or within the gap of it
-//   moves off it.
+// - For the stacks that a step grew or formed, each node's target is where
+//   it sits, and each of those stacks stays where it is, so that what lies in
+//   what the stack covers or within the gap of it moves off it.
 //
 // Each gives the changes of the nodes that it moves: the positions of
 // blocks, and of stacks that hold no block. Each stack moves as one, so that
 // a stack moves aside as a block does. A collapsed stack, and a stack that
 // holds no block, is one node of its box, whose blocks move with it by one
-// distance. An expanded stack is a node for each of its blocks, the block's
-// box with the padding, which its shape holds (../shape), and those nodes
-// move by one distance (./project.ts). So the nodes around an expanded stack
-// keep the gap from the padding around its blocks, rather than from its box.
+// distance. An expanded stack moves as one as the stack style has it:
+// - Under shape, it is a node for each of its blocks, the block's box with
+//   the padding, which its shape holds (../shape), and those nodes move by
+//   one distance (./project.ts). So the nodes around the stack keep the gap
+//   from the padding around its blocks, rather than from its box.
+// - Under box, it is one node of its box.
 // The blocks of an expanded stack that holds a block that the step adds
 // move one by one instead, as blocks in no stack do, so that they make room
 // for it.
@@ -29,12 +30,12 @@
 import type { BlockId, StackId } from "@blockr/core";
 import {
   canvasNodes,
+  coveredBoxes,
   expandedBox,
   NO_CHANGES,
   nodeChanges,
   overlaps,
   padded,
-  paddedBoxes,
   shifted,
   shownBox,
   STACK_PADDING,
@@ -77,19 +78,19 @@ export function closeUp(canvas: Canvas, stack: StackId, gap: number): Changes {
     return { x: box.x - ux * by, y: box.y - uy * by };
   });
   const bodies = [...nodes.map((node) => bodyOf(node)), fixedBox(small, "none")];
-  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap));
+  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap, canvas.style));
 }
 
 // Expanding the stack, whose blocks sit where they were in it: the stack
-// stays where it is, and whatever lies in the padding around one of its
-// blocks moves out, taking along the nodes in its way.
+// stays where it is, and whatever lies in what it covers moves out, taking
+// along the nodes in its way.
 export function clearBox(canvas: Canvas, stack: StackId, gap: number): Changes {
-  const blocks = paddedBoxes(canvas, stack);
-  if (blocks.length === 0) return NO_CHANGES;
+  const covers = coveredBoxes(canvas, stack);
+  if (covers.length === 0) return NO_CHANGES;
   const nodes = roomNodes(canvas).filter((node) => node.stack !== stack);
-  const fixed = blocks.map((box): Body => ({ ...box, holder: stack, asOne: true, fixed: "inside" }));
+  const fixed = covers.map((box): Body => ({ ...box, holder: stack, asOne: true, fixed: "inside" }));
   const bodies = [...nodes.map((node) => bodyOf(node)), ...fixed];
-  return changesOf(canvas, nodes, project(bodies, bodies, gap));
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style));
 }
 
 // What a step adds, which stays where it starts.
@@ -123,16 +124,15 @@ export function makeRoom(canvas: Canvas, added: Added, moved: ReadonlySet<BlockI
   return pushing(canvas, roomNodes(canvas, split), push, gap);
 }
 
-// Making room for the stacks whose shapes a step grew or formed, once the
-// DAG has placed what the step adds: each of them stays where it is, as a
-// stack that expands does, and the nodes that lie in the padding around one
-// of its blocks or within the gap of it move off it, each stack as one.
+// Making room for the stacks that a step grew or formed, once the DAG has
+// placed what the step adds: each of them stays where it is, as a stack that
+// expands does, and the nodes that lie in what it covers or within the gap
+// of it move off it, each stack as one.
 // The blocks and the stacks that `kept` names stay where they are, with the
 // stacks that hold them, and keep what they had, as what the step adds or
 // moves does under Repulsion.
-// It moves nothing where no node lies in the padding around a block of one
-// of the stacks or within the gap of it, by more than the least move that
-// counts.
+// It moves nothing where no node lies in what one of the stacks covers or
+// within the gap of it, by more than the least move that counts.
 export function clearStacks(
   canvas: Canvas,
   stacks: ReadonlySet<StackId>,
@@ -156,11 +156,12 @@ export function clearStacks(
 // where each sits, each fixed node pushing as `push` gives.
 function pushing(canvas: Canvas, nodes: readonly RoomNode[], push: (node: RoomNode) => Push | undefined, gap: number): Changes {
   const bodies = nodes.map((node) => bodyOf(node, push(node)));
-  return changesOf(canvas, nodes, project(bodies, bodies, gap), (i) => bodies[i]?.fixed !== undefined);
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style), (i) => bodies[i]?.fixed !== undefined);
 }
 
-// A node that making room moves: a node that the DAG shows, or the box of a
-// block of an expanded stack that moves as one, with the padding, where
+// A node that making room moves: a node that the DAG shows, the box of an
+// expanded stack under the stack style box, or the box of a block of an
+// expanded stack that moves as one under shape, with the padding, where
 // `asOne` holds.
 interface RoomNode extends CanvasNode {
   readonly asOne: boolean;
@@ -174,19 +175,23 @@ function asStack(node: RoomNode): StackId | null {
 }
 
 // The nodes that making room moves, each in the order that the board holds
-// it: each block in no stack, each block of an expanded stack as the box of
-// the block with the padding, all of which move as one, and each collapsed
-// stack and each stack that holds no block as one node of its box. An
-// expanded stack that `split` names gives its blocks as nodes of their own
-// instead, as the DAG shows them, which move one by one.
+// it: each block in no stack, each collapsed stack and each stack that holds
+// no block as one node of its box, and each expanded stack as the stack
+// style has it. Under shape, each block of the stack is a node of the
+// block's box with the padding, and those nodes move as one. Under box, the
+// stack is one node of its box. An expanded stack that `split` names gives
+// its blocks as nodes of their own instead, as the DAG shows them, which
+// move one by one.
 function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): RoomNode[] {
+  const whole = (stack: StackId) => canvas.style === "box" && !split.has(stack);
   const blocks = canvasNodes(canvas).flatMap((node): RoomNode[] => {
     if (node.kind !== "block") return [];
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
-    return [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
+    return whole(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
-    if (!canvas.collapsed.has(stack) && canvas.points[stack] === undefined) return [];
+    const expanded = !canvas.collapsed.has(stack) && canvas.points[stack] === undefined;
+    if (expanded && !whole(stack)) return [];
     const box = shownBox(canvas, stack);
     return box === undefined ? [] : [{ kind: "stack", id: stack, box, stack, asOne: false }];
   });

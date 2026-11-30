@@ -158,6 +158,14 @@
           "type": "number",
           "description": "The size that positions snap to, in pixels of the canvas.",
           "exclusiveMinimum": 0
+        },
+        "stack_style": {
+          "type": "string",
+          "enum": [
+            "shape",
+            "box"
+          ],
+          "description": "How the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. The DAG keeps every block that the stack does not hold out of the shape or the box. So switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box."
         }
       },
       "required": [
@@ -165,7 +173,8 @@
         "spacing",
         "placement",
         "snap",
-        "snap_size"
+        "snap_size",
+        "stack_style"
       ],
       "additionalProperties": false,
       "description": "How the DAG arranges the board. Changing the direction or the spacing through the command { \"package\": \"blockr.graph\", \"id\": \"relayout\" } lays the whole board out again."

@@ -229,13 +229,13 @@ describe("Paste", () => {
 });
 
 describe("Layout", () => {
-  test("checks the current direction, spacing and placement, and snapping where it is on", async () => {
+  test("checks the current direction, spacing, placement and stack style, and snapping where it is on", async () => {
     await start();
     const menu = stub?.menu({ board: true });
     await menu?.pick("Layout");
     const rows = menu?.level()?.rows ?? [];
     const checked = rows.flatMap((row) => (row.kind === "item" && row.checked === true ? [row.label] : []));
-    expect(checked).toEqual(["Top to bottom", "Normal", "Repulsion"]);
+    expect(checked).toEqual(["Top to bottom", "Normal", "Repulsion", "Shape"]);
     expect(rows.find((row) => row.label === "Snap to grid")).toMatchObject({ checked: false });
     expect(menu?.level()?.title).toBe("Layout");
   });
@@ -274,6 +274,17 @@ describe("Layout", () => {
     await size?.pick("Snap size in pixels");
     expect(dag(core).layout.snap_size).toBe(40);
     expect(core.store.canUndo()).toBe(false);
+  });
+
+  test("sets the stack style under Stacks, as one step that undo takes back", async () => {
+    const { core } = await start();
+    const menu = stub?.menu({ board: true });
+    await menu?.pick("Layout");
+    expect((menu?.level()?.rows ?? []).flatMap((row) => (row.kind === "item" && row.heading === "Stacks" ? [row.label] : []))).toEqual(["Shape", "Box"]);
+    await menu?.pick("Box");
+    expect(dag(core).layout.stack_style).toBe("box");
+    core.store.undo();
+    expect(dag(core).layout.stack_style).toBe("shape");
   });
 });
 

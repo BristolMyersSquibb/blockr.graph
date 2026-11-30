@@ -203,7 +203,7 @@ new_graph_plugin(layout = graph_layout(direction = "LR", spacing = "compact"))
 The function `graph_layout()` takes the `direction` and the `spacing` of `dag_layout()`, with the same values and defaults.
 The direction is `"TB"`, from top to bottom, or `"LR"`, from left to right.
 The spacing is `"normal"`, `"compact"` or `"loose"`.
-The function also takes three settings that blockr.dag lacks:
+The function also takes four settings that blockr.dag lacks:
 
 - Its `placement` says how a block that a step adds gets its place.
   Under `"repulsion"`, the default, the block stays where the step puts it, and the DAG moves the blocks near it to make room.
@@ -211,6 +211,9 @@ The function also takes three settings that blockr.dag lacks:
 - Its `snap` says whether every position that the DAG sets snaps to a multiple of `snap_size`.
   It is `FALSE` by default.
 - Its `snap_size` is the size that positions snap to, 20 pixels of the canvas by default.
+- Its `stack_style` says how the DAG draws a stack that shows its blocks.
+  Under `"shape"`, the default, it draws a rounded shape around them, and under `"box"`, a box.
+  The default comes from the blockr option `stack_style`, as `options(blockr.stack_style = "box")` sets it.
 
 The function `new_graph_plugin()` takes a layout that `graph_layout()` writes, and refuses any other.
 In blockr.dag, `new_dag_extension()` also takes a list of the settings, as `list(direction = "LR")`.

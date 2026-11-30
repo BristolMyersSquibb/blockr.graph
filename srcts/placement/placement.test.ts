@@ -160,6 +160,25 @@ describe("fitting in what a step adds", () => {
     expect(placed.positions.n).toEqual(at(-GAP * 2, RANK));
   });
 
+  test.each([
+    ["shape", at(200, 0)],
+    ["box", at(200, -3 * GAP)],
+  ] as const)("under Beside keeps a block that it adds out of what a stack covers, which the stack style %s gives", (stack_style, where) => {
+    // The block n starts between the blocks a and b of the stack s, a gap
+    // from the padding around each. Under box, it lies in the stack's box,
+    // which is 92 px tall, so it moves on to the nearest spot above the box
+    // that keeps the gap, 46 + 26 + 70 = 142 px above its middle, in the
+    // third ring.
+    const layout = { ...stateOf(boardOf(spec)).layout, placement: "beside", stack_style } as const;
+    const board = boardOf({
+      blocks: { a: "A", b: "B", n: "N" },
+      stacks: { s: ["a", "b"] },
+      state: { positions: { a: at(0, 0), b: at(400, 0), n: at(200, 0) }, layout },
+    });
+    const placed = placeAdded(canvasOf(board, stateOf(board)), { blocks: new Set(["n"]), stacks: new Set() }, new Set(), layout);
+    expect(placed.positions.n ?? at(200, 0)).toEqual(where);
+  });
+
   test("under Beside keeps how what the step adds sits", () => {
     const layout = { ...stateOf(boardOf(spec)).layout, placement: "beside" } as const;
     const board = boardOf({

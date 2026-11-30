@@ -7,6 +7,7 @@
 import { describe, expect, test } from "vitest";
 import { blockBox, canvasOf } from "../geometry/index.ts";
 import type { Box } from "../geometry/index.ts";
+import { defaultState } from "../state/index.ts";
 import { boardOf, stateOf } from "../testing/index.ts";
 import type { BoardSpec } from "../testing/index.ts";
 import { freeOffset } from "./index.ts";
@@ -42,6 +43,18 @@ describe("what lands near a point", () => {
     // to 130, where it keeps 32 + 70 = 102 px from a without the stack.
     expect(landing(stacked, { x: 100, y: 0 })).toEqual({ x: 30, y: 0 });
     expect(landing({ ...stacked, stacks: {} }, { x: 100, y: 0 })).toEqual({ x: 10, y: 0 });
+  });
+
+  test("moves out of the box of a stack that does not hold it under the stack style box, though it keeps the gap from the stack's blocks", () => {
+    const stacked: BoardSpec = {
+      blocks: { a: "A", b: "B" },
+      stacks: { s: ["a", "b"] },
+      state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } }, layout: { ...defaultState.layout, stack_style: "box" } },
+    };
+    // The stack's box spans its blocks with 20 px around them, 92 px tall, so
+    // the node clears it 46 + 26 + 70 = 142 px above its middle, which the
+    // grid rounds up to 150.
+    expect(landing(stacked, { x: 200, y: 0 })).toEqual({ x: 0, y: -150 });
   });
 
   test("keeps the gap with every box of what lands, which moves as one", () => {

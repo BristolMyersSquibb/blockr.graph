@@ -9,10 +9,9 @@
 //   component alone (./moves.ts).
 // - As a drag ends, the DAG runs change_position of blockr.graph once, with
 //   every block and every stack without blocks that moved, so that a drag is
-//   one step. A block that the user drops on the shape of another stack, or
-//   on the box of a collapsed stack or of one that holds no block, joins that
-//   stack through change_stack of blockr.core, in the same step, but on a
-//   locked board. While the drag lasts, the shapes of stacks do not keep
+//   one step. A block that the user drops on the shape or the box of another
+//   stack joins that stack through change_stack of blockr.core, in the same
+//   step, but on a locked board. While the drag lasts, the shapes of stacks do not keep
 //   clear of what it moves, so that the shape that a block is dropped on
 //   stays as the user sees it (../shape).
 // - A run of presses of the arrow keys becomes one step once the user pauses,

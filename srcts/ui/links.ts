@@ -14,8 +14,8 @@
 // - Dropped on the canvas, away from every node and stack, it triggers Append
 //   block from a block's result, or Prepend block on the input that it came
 //   from, or on a variadic block's next place, through their roles. Dropped
-//   on a node, on the shape of an expanded stack or on the box of another
-//   stack, away from its handles, it adds nothing, as today's does. A drop
+//   on a node, or on the shape or the box of a stack, away from its handles,
+//   it adds nothing, as today's does. Under the stack style shape, a drop
 //   beside the shape of an expanded stack, in its box, lands on the canvas.
 
 import type { BlockId, Json, Target } from "@blockr/core";

@@ -147,6 +147,34 @@ describe("making room around the stacks that a step grows or forms", () => {
     state: { positions: { iris: at(0, 0), head: at(0, 150), bound: at(0, 300), bod: at(300, 0), cw: at(450, 0), joined: at(375, 150) } },
   };
 
+  test("makes room around every expanded stack where the step switches the stack style from shape to box, and around none where it switches back", () => {
+    // Block c sits in the corner of the box of the stack s, a gap from the
+    // padding around each of its blocks, so beside its shape.
+    const shaped = boardOf({ blocks: { a: "A", b: "B", c: "C" }, stacks: { s: ["a", "b"] }, state: { positions: { a: at(0, 0), b: at(300, 300), c: at(300, 0) } } });
+    const boxed = withState(shaped, { layout: { ...stateOf(shaped).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)))).toEqual([["block:c", "s"]]);
+    const patches = afterStep(boxed, shaped, GRAPH);
+    expect(patches.map((patch) => patch.path)).toEqual([path("positions", "c")]);
+    const after = patched(boxed, patches);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(afterStep(shaped, boxed, GRAPH)).toEqual([]);
+  });
+
+  test("moves a stack that lies in the box of another out of it, where the step switches the stack style from shape to box", () => {
+    // The stack t, which holds block c, sits in the corner of the box of the
+    // stack s, a gap from the padding around each block of s.
+    const shaped = boardOf({
+      blocks: { a: "A", b: "B", c: "C" },
+      stacks: { s: ["a", "b"], t: ["c"] },
+      state: { positions: { a: at(0, 0), b: at(300, 300), c: at(300, 0) } },
+    });
+    const boxed = withState(shaped, { layout: { ...stateOf(shaped).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)))).toEqual([["block:c", "s"]]);
+    const after = stepped(boxed, shaped);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["a", "b"])).toEqual([at(0, 0), at(300, 300)]);
+  });
+
   test("moves none of the blocks that a stack's box grows over, where they keep the gap from the padding around each of its blocks", () => {
     const before = boardOf(example);
     const board = boardOf({ ...example, stacks: { joins: ["bod", "cw", "joined", "bound"] } });
@@ -266,13 +294,15 @@ describe("making room around the stacks that a step grows or forms", () => {
   test("changes nothing after a step that lays the board out again, which keeps the gap from every stack's box", async () => {
     const dagre = await loadDagre();
     for (const direction of ["TB", "LR"] as const) {
-      const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 };
-      const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
-      const first = layOut(dagre, canvasOf(plain, stateOf(plain)), layout);
-      const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
-      const before = withState(stacked, { positions: first.positions, layout });
-      const laid = layOut(dagre, canvasOf(stacked, stateOf(stacked)), layout);
-      expect(afterStep(withState(stacked, { positions: laid.positions, layout }), before, GRAPH), direction).toEqual([]);
+      for (const stack_style of ["shape", "box"] as const) {
+        const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style };
+        const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
+        const first = layOut(dagre, canvasOf(plain, stateOf(plain)), layout);
+        const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+        const before = withState(stacked, { positions: first.positions, layout });
+        const laid = layOut(dagre, canvasOf(stacked, stateOf(stacked)), layout);
+        expect(afterStep(withState(stacked, { positions: laid.positions, layout }), before, GRAPH), `${direction} ${stack_style}`).toEqual([]);
+      }
     }
   });
 

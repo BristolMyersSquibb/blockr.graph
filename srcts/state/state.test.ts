@@ -71,6 +71,7 @@ describe("the check of the state's shape", () => {
     ["a collapse without what it moved", { ...defaultState, stacks: { s: { collapsed: 1 } } }],
     ["a move without where it went", { ...defaultState, stacks: { s: { collapsed: 1, moved: { positions: { a: { from: { x: 0, y: 0 } } }, stacks: {} } } } }],
     ["a direction that the layout lacks", { ...defaultState, layout: { ...defaultState.layout, direction: "BT" } }],
+    ["a stack style that the layout lacks", { ...defaultState, layout: { ...defaultState.layout, stack_style: "hull" } }],
   ])("refuses %s", (_, value) => {
     expect(isGraphState(value)).toBe(false);
   });

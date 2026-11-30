@@ -8,13 +8,16 @@ import {
   blockBox,
   blockWidth,
   bounds,
+  boxOfBlock,
   canvasNodes,
   canvasOf,
+  coveredBoxes,
   distance,
   expandedBox,
   MARK,
   nodeChanges,
   overlaps,
+  padded,
   shownBox,
   snapChanges,
   snapPoint,
@@ -76,6 +79,15 @@ describe("the canvas", () => {
     expect(expandedBox(canvas, "s3")).toBeUndefined();
   });
 
+  test("covers the padding around each block of an expanded stack under the stack style shape, and its box under box", () => {
+    expect(canvas.style).toBe("shape");
+    const [a, b] = ["a", "b"].map((block) => boxOfBlock(canvas, block));
+    if (a === undefined || b === undefined) throw new Error("no box");
+    expect(coveredBoxes(canvas, "s1")).toEqual([padded(a, STACK_PADDING), padded(b, STACK_PADDING)]);
+    expect(coveredBoxes({ ...canvas, style: "box" }, "s1")).toEqual([expandedBox(canvas, "s1")]);
+    expect(coveredBoxes({ ...canvas, style: "box" }, "s3")).toEqual([]);
+  });
+
   test("shows each block with a position but those of collapsed stacks, then each stack shown as one box", () => {
     expect(canvasNodes(canvas).map((node) => `${node.kind}:${node.id}`)).toEqual(["block:a", "block:b", "stack:s2", "stack:s3"]);
   });
@@ -104,7 +116,7 @@ describe("the canvas", () => {
 });
 
 describe("snapping", () => {
-  const layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: true, snap_size: 20 } as const;
+  const layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: true, snap_size: 20, stack_style: "shape" } as const;
 
   test("rounds a point to the nearest multiple of the snap size", () => {
     expect(snapPoint({ x: 29, y: -31 }, 20)).toEqual({ x: 20, y: -40 });

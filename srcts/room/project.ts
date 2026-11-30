@@ -23,8 +23,10 @@
 //   on its two sides along one axis, which the stack cannot open up for, the
 //   node keeps the gap from the stack's box instead, as it would from one
 //   node.
-// - The other nodes keep the gap from the padding around each block of an
-//   expanded stack whose blocks move one by one.
+// - The blocks of an expanded stack can move one by one instead. Under the
+//   stack style shape, the other nodes keep the gap from the padding around
+//   each of those blocks. Under box, no node comes into the box of such a
+//   stack that it is not in.
 //
 // Each axis is one quadratic programme, which VPSC solves exactly, so the
 // same nodes give the same places wherever the DAG runs. Each constraint
@@ -33,14 +35,15 @@
 // but where a chain of other nodes lies between two blocks of one stack
 // along an axis, with too little room for them all. There it leaves a node
 // closer than the gap. After it, the DAG adds a constraint for each two
-// nodes that have come within the gap of each other, and solves again, up to
-// eight times. Then it averages each node's move with the mean move of the
+// nodes that have come within the gap of each other, and under box for each
+// node that has come into the box of a stack whose blocks move one by one.
+// Then it solves again, up to eight times. Then it averages each node's move with the mean move of the
 // nodes within two gaps of it and projects once more from there, so that the
 // moves taper off rather than stop at the last node that had to move.
 
-import { apart, bounds, distance, STACK_PADDING } from "../geometry/index.ts";
+import { apart, bounds, distance, overlaps, padded, STACK_PADDING } from "../geometry/index.ts";
 import type { Box } from "../geometry/index.ts";
-import type { Point } from "../state/index.ts";
+import type { Layout, Point } from "../state/index.ts";
 import { closePairs } from "./pairs.ts";
 import { Constraint, Solver, Variable } from "./vendor.ts";
 
@@ -73,9 +76,10 @@ const SLACK = 0.5;
 type Axis = "x" | "y";
 
 // Where each body goes, in the order given, from the targets of the bodies
-// that move. A fixed body's target is where it sits. The passes of
-// `smoothing` average the moves.
-export function project(bodies: readonly Body[], targets: readonly Point[], gap: number, smoothing = 1): Point[] {
+// that move. A fixed body's target is where it sits. The stack style decides
+// what the other nodes keep clear of around the blocks of an expanded stack
+// that move one by one. The passes of `smoothing` average the moves.
+export function project(bodies: readonly Body[], targets: readonly Point[], gap: number, style: Layout["stack_style"], smoothing = 1): Point[] {
   const n = bodies.length;
   const sat = bodies.map((body) => ({ x: body.x, y: body.y, w: body.w, h: body.h }));
   const body = (i: number): Body => bodies[i] ?? { x: 0, y: 0, w: 0, h: 0, holder: null };
@@ -228,6 +232,39 @@ export function project(bodies: readonly Body[], targets: readonly Point[], gap:
     check(j, i);
   }
 
+  // Under the stack style box, the bodies of each expanded stack whose blocks
+  // move one by one, and the stack's box where they sat.
+  const members = new Map<string, number[]>();
+  for (const [i, b] of bodies.entries()) {
+    if (style === "box" && b.holder !== null && b.asOne !== true && b.fixed === undefined) {
+      members.set(b.holder, [...(members.get(b.holder) ?? []), i]);
+    }
+  }
+  const boxOf = (of: readonly number[], where: (i: number) => Box) => padded(bounds(of.map(where)) ?? NONE, STACK_PADDING);
+  const satBoxes = new Map([...members].map(([stack, of]) => [stack, boxOf(of, (i) => sat[i] ?? NONE)]));
+
+  // Keeps a body that is not in the stack out of the stack's box. The body
+  // stays apart from each of the stack's bodies along the axis along which
+  // it sat beside the box, by what it needs, or by what it had where it sat
+  // closer. It gives how many constraints it added.
+  const guard = (stack: string, i: number): number => {
+    const off = apart(sat[i] ?? NONE, satBoxes.get(stack) ?? NONE);
+    const axis: Axis = off.x >= off.y ? "x" : "y";
+    let added = 0;
+    for (const j of members.get(stack) ?? []) {
+      const sep = Math.min(need(i, j, axis), Math.abs(at(axis, i) - at(axis, j)));
+      if (kept(axis, i, j) >= sep - SLACK) continue;
+      keep(axis, i, j, sep);
+      added++;
+    }
+    return added;
+  };
+  for (const [stack, box] of satBoxes) {
+    for (let i = 0; i < n; i++) {
+      if (body(i).holder !== stack && distance(sat[i] ?? NONE, box) < 2 * gap) guard(stack, i);
+    }
+  }
+
   const solve = (axis: Axis) => {
     const vars = bodies.map((_, i) => new Variable(goal[axis][i] ?? 0, isFixed(i) ? FIXED_WEIGHT : 1));
     const held = [...constraints[axis]].flatMap(([k, sep]) => {
@@ -263,6 +300,12 @@ export function project(bodies: readonly Body[], targets: readonly Point[], gap:
         added++;
         check(i, j);
         check(j, i);
+      }
+      for (const [stack, of] of members) {
+        const box = boxOf(of, (i) => boxes[i] ?? NONE);
+        for (const [i, b] of boxes.entries()) {
+          if (body(i).holder !== stack && overlaps(b, box)) added += guard(stack, i);
+        }
       }
       if (added === 0) break;
     }

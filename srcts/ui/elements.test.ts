@@ -446,7 +446,15 @@ describe("a stack", () => {
     expect(s1.data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
     expect(s1.data.shape).toMatch(/^M.+Z$/);
     expect(s1.data.nameAt).toBe(0);
+    expect(s1.data.style).toBe("shape");
     expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("that the DAG shows expanded under the stack style box draws no shape, and takes the pointer on all its box", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "box" } });
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    expect(s1.data).toMatchObject({ shows: "expanded", shape: "", nameAt: 0, style: "box" });
+    expect(s1.style).toBeUndefined();
   });
 
   test("starts its name where the padding around its topmost block starts", () => {

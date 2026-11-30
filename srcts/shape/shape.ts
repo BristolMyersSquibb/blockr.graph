@@ -1,7 +1,8 @@
-// The shape that the DAG draws an expanded stack as, in place of its box
+// The shape that the DAG draws an expanded stack as, in place of its box,
+// under the stack style shape, which the layout holds
 // (https://github.com/BristolMyersSquibb/blockr.graph/issues/28): a rounded
 // shape that holds each of the stack's blocks with STACK_PADDING around it,
-// and covers as little else as it can.
+// and covers as little else as it can. Under box, the DAG draws the box.
 //
 // - Bubble Sets draw it (./vendor.ts). Around a block, the shape keeps the
 //   padding, with round corners. Where two blocks of the stack sit close, it
@@ -70,11 +71,12 @@ const OPTIONS = {
 // The shapes that the DAG computed last, by what each depends on.
 const shapes = new Map<string, Shape>();
 
-// The shape of the stack where it shows expanded, or undefined where it is
+// The shape of the stack where it shows expanded under the stack style
+// shape, or undefined where the stack style is box, or where the stack is
 // collapsed, holds no block, or none of its blocks has a position. The moves
 // of a drag name the nodes that the shape does not keep clear of.
 export function stackShape(canvas: Canvas, stack: StackId, moving: Changes = NO_CHANGES): Shape | undefined {
-  if (canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
+  if (canvas.style === "box" || canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
   const members = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
   const around = bounds(members);
   if (around === undefined) return undefined;

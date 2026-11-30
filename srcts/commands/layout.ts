@@ -15,6 +15,11 @@
 //   set_snap whether the DAG snaps the positions that it sets, and to what
 //   size. Neither moves a block, so neither takes an undo step, and the next
 //   operation or drag snaps.
+// - The command set_stack_style sets how the DAG draws a stack that shows its
+//   blocks, as a shape or as a box. It takes an undo step. Where it switches
+//   from shape to box, the class's afterStep moves out of each stack's box
+//   the blocks that lie in it beside the stack's shape, in the same step. So
+//   one undo puts back both the style and the blocks.
 
 import type { Patch } from "@blockr/core";
 import { canvasOf, snapChanges } from "../geometry/index.ts";
@@ -42,6 +47,10 @@ interface SetPlacement {
 interface SetSnap {
   readonly snap?: boolean;
   readonly snap_size?: number;
+}
+
+interface SetStackStyle {
+  readonly stack_style: Layout["stack_style"];
 }
 
 export const layoutCommands = [
@@ -107,6 +116,21 @@ export const layoutCommands = [
     run(board, { snap, snap_size }) {
       const state = graphState(board);
       return state === undefined ? [] : { patches: settingPatches(state, { snap, snap_size }) };
+    },
+  }),
+  command<SetStackStyle>({
+    id: "set_stack_style",
+    label: "Set stack style",
+    description:
+      "Sets how the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box, in the same step.",
+    args: schemas.object(
+      { stack_style: schemas.setting("stack_style", "How the DAG draws a stack that shows its blocks.") },
+      ["stack_style"],
+    ),
+    preflight: (board, _args, context) => passes(stateFailures(board), context),
+    run(board, { stack_style }) {
+      const state = graphState(board);
+      return state === undefined ? [] : { patches: settingPatches(state, { stack_style }) };
     },
   }),
 ];

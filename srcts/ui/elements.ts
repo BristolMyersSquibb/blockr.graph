@@ -9,9 +9,11 @@
 // - A stack is a group node behind its blocks: its box fits its blocks, and
 //   each of its blocks gives React Flow its position relative to the box's
 //   top left corner, as React Flow takes the position of a node with a
-//   parentId. The node draws the stack's shape within the box (../shape),
-//   which alone takes the pointer, with the stack's name above the topmost of
-//   its blocks. A collapsed stack, and a stack that holds no block, is a node
+//   parentId. Under the stack style shape, the node draws the stack's shape
+//   within the box (../shape), which alone takes the pointer, with the
+//   stack's name above the topmost of its blocks. Under box, it draws the box,
+//   with the stack's name above it. A collapsed stack, and a stack that holds
+//   no block, is a node
 //   of the box that holds its name and the number of its blocks, and the
 //   blocks of a collapsed stack get no node.
 // - A link is an edge from the result of the block that it comes from into
@@ -134,6 +136,9 @@ export interface StackData extends Record<string, unknown> {
   // How far from the left edge of the box the name of an expanded stack
   // starts: where the padding around the topmost of its blocks starts.
   readonly nameAt: number;
+  // How the DAG draws the stack where it shows expanded, as the layout's
+  // stack style has it.
+  readonly style: Layout["stack_style"];
 }
 
 export interface LinkData extends Record<string, unknown> {
@@ -250,6 +255,7 @@ export function elementsOf(drawing: Drawing): Elements {
         handles,
         shape: shape === undefined ? "" : shapePath(shape, corner),
         nameAt: shape === undefined ? 0 : nameAt(canvas, id, corner),
+        style: canvas.style,
       },
     });
   }

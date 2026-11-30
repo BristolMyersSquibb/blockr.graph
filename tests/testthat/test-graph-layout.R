@@ -1,5 +1,8 @@
 test_that("the default layout runs from top to bottom with normal gaps", {
 
+  withr::local_options(blockr.stack_style = NULL)
+  withr::local_envvar(BLOCKR_STACK_STYLE = NA)
+
   expect_identical(
     graph_layout(),
     structure(
@@ -8,7 +11,8 @@ test_that("the default layout runs from top to bottom with normal gaps", {
         spacing = "normal",
         placement = "repulsion",
         snap = FALSE,
-        snap_size = 20
+        snap_size = 20,
+        stack_style = "shape"
       ),
       class = "graph_layout"
     )
@@ -22,7 +26,8 @@ test_that("the layout holds each setting given", {
     spacing = "loose",
     placement = "beside",
     snap = TRUE,
-    snap_size = 25L
+    snap_size = 25L,
+    stack_style = "box"
   )
 
   expect_identical(
@@ -32,7 +37,8 @@ test_that("the layout holds each setting given", {
       spacing = "loose",
       placement = "beside",
       snap = TRUE,
-      snap_size = 25L
+      snap_size = 25L,
+      stack_style = "box"
     )
   )
 })
@@ -56,6 +62,27 @@ test_that("the layout refuses a snap size that is no number above 0", {
   for (size in list(0, -5, NA_real_, Inf, "20", c(10, 20))) {
     expect_error(
       graph_layout(snap_size = size),
+      class = "graph_layout_invalid"
+    )
+  }
+})
+
+test_that("the stack style defaults to the blockr option stack_style", {
+
+  withr::local_envvar(BLOCKR_STACK_STYLE = NA)
+  withr::local_options(blockr.stack_style = "box")
+  expect_identical(graph_layout()[["stack_style"]], "box")
+
+  withr::local_options(blockr.stack_style = NULL)
+  withr::local_envvar(BLOCKR_STACK_STYLE = "box")
+  expect_identical(graph_layout()[["stack_style"]], "box")
+})
+
+test_that("the layout refuses a stack style it lacks", {
+
+  for (style in list("hull", NA_character_, c("shape", "box"), 1)) {
+    expect_error(
+      graph_layout(stack_style = style),
       class = "graph_layout_invalid"
     )
   }

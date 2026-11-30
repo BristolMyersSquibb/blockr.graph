@@ -92,7 +92,7 @@ describe("laying the board out", () => {
   });
 
   test("gives the same positions whatever positions the blocks had", () => {
-    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 };
+    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" };
     const board = layeredBoard({ ...SHAPES.small, seed: 5 });
     const laid = layOut(dagre, canvasOf(board, stateOf(board)), layout);
     const moved = withState(board, { positions: laid.positions });

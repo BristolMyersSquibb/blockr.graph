@@ -143,6 +143,63 @@ test_that("a block dropped on another stack's shape joins it in one step", {
   expect_equal(app_position(app, "head"), before)
 })
 
+test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
+
+  app <- local_example_app("stacks")
+  wait_for_dag(app)
+
+  joins <- paste0(
+    "[...document.querySelectorAll('.blockr-graph-stack')]",
+    ".find(s => s.textContent.includes('Joins'))"
+  )
+  style <- function() app$get_js(paste0(joins, ".dataset.style"))
+  expect_identical(style(), "shape")
+
+  # Layout, on the DAG's toolbar, opens its menu, whose row Box sets the
+  # stack style.
+  click_at(
+    app,
+    center_of(
+      app,
+      "document.querySelector('.blockr-graph-toolbar [aria-label=Layout]')"
+    )
+  )
+  app$wait_for_js("document.querySelector('[role=menu]') !== null")
+  click_row(app, "Box")
+
+  wait_until(
+    function() identical(style(), "box"),
+    function() "the stack Joins to draw its box"
+  )
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "box")
+  expect_true(
+    app$get_js(
+      paste0(joins, ".querySelector('.blockr-graph-stack-shape') === null")
+    )
+  )
+  expect_identical(
+    app$get_js(paste0("getComputedStyle(", joins, ").borderTopStyle")),
+    "solid"
+  )
+
+  click_at(
+    app,
+    center_of(
+      app,
+      paste0(
+        "[...document.querySelectorAll('button')]",
+        ".find(b => b.textContent.trim() === 'Undo')"
+      )
+    )
+  )
+
+  wait_until(
+    function() identical(style(), "shape"),
+    function() "the undo to draw the stack Joins as a shape again"
+  )
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "shape")
+})
+
 test_that("a link drawn to a variadic block's placeholder takes a place", {
 
   app <- local_example_app("stacks")

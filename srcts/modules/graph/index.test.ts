@@ -15,8 +15,10 @@ import { HELLO, stubCore } from "@blockr/core/stubs";
 import type { StubCore } from "@blockr/core/stubs";
 import { expectedWarnings } from "@blockr/ui/stubs";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { canvasOf } from "../../geometry/index.ts";
 import { defaultState, GRAPH, isCollapse } from "../../state/index.ts";
 import type { Collapse, GraphState, Point } from "../../state/index.ts";
+import { intruders } from "../../testing/index.ts";
 import * as graph from "./index.ts";
 
 // R's reply to hello in an app that runs the DAG beside core's plugins.
@@ -46,7 +48,7 @@ const state: GraphState = {
     },
     s2: { x: 360, y: 80 },
   },
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 },
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" },
 };
 
 // The board of the fixture, with a stack that holds no block and the DAG's
@@ -273,6 +275,33 @@ describe("the DAG's commands", () => {
     expect(core.store.canUndo()).toBe(false);
   });
 
+  // The blocks a and b of the stack s1 sit apart along both axes, and block c
+  // sits in the corner of the stack's box between them, a gap from the
+  // padding around each, so beside the stack's shape.
+  const cornered = { ...ROW, a: { x: 0, y: 0 }, b: { x: 300, y: 300 }, c: { x: 300, y: 0 }, d: { x: 600, y: 0 } };
+
+  test("set the stack style to box in an undo step, which moves what lies in a stack's box out of it, and which one undo takes back", async () => {
+    const { core } = await start(boardWith({ ...defaultState, positions: cornered }));
+    expect(intruders(canvasOf(core.store.board(), { ...dag(core), layout: { ...dag(core).layout, stack_style: "box" } }))).toEqual([["block:c", "s1"]]);
+    expect(await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "box" })).toBe(true);
+    expect(dag(core).layout.stack_style).toBe("box");
+    expect(intruders(canvasOf(core.store.board(), dag(core)))).toEqual([]);
+    expect([dag(core).positions.a, dag(core).positions.b]).toEqual([cornered.a, cornered.b]);
+    expect(dag(core).positions.c).not.toEqual(cornered.c);
+    core.store.undo();
+    expect(dag(core).layout.stack_style).toBe("shape");
+    expect(dag(core).positions).toEqual(cornered);
+  });
+
+  test("set the stack style back to shape without moving a block", async () => {
+    const { core } = await start(boardWith({ ...defaultState, positions: cornered }));
+    await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "box" });
+    const boxed = dag(core).positions;
+    expect(await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "shape" })).toBe(true);
+    expect(dag(core).layout.stack_style).toBe("shape");
+    expect(dag(core).positions).toEqual(boxed);
+  });
+
   test("collapse a stack, and expand it again, putting back what its collapse moved", async () => {
     const { core } = await start(placed);
     expect(await core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: "s1", collapsed: true })).toBe(true);
@@ -331,6 +360,7 @@ describe("the DAG's commands", () => {
       ["relayout", {}],
       ["set_placement", { placement: "beside" }],
       ["set_snap", { snap: true }],
+      ["set_stack_style", { stack_style: "box" }],
       ["collapse_stack", { stack: "s1", collapsed: true }],
     ] as const) {
       expect(core.commands.preflight(core.id("blockr.graph", id), args)).toBe(true);

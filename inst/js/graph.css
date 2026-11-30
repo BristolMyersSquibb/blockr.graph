@@ -219,14 +219,14 @@
   border-radius: 10px;
   background: color-mix(in oklab, var(--blockr-graph-stack-color) 7%, transparent);
 }
-.blockr-graph-stack[data-shows=expanded] {
+.blockr-graph-stack[data-shows=expanded][data-style=shape] {
   border: none;
   background: none;
 }
 .blockr-graph-stack[data-shows=empty] {
   border-style: dashed;
 }
-.blockr-graph-stack[data-selected]:not([data-shows=expanded]) {
+.blockr-graph-stack[data-selected]:not([data-shows=expanded][data-style=shape]) {
   outline: 2px solid var(--bk-color-primary);
   outline-offset: 2px;
 }

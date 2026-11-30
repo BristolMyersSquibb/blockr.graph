@@ -159,6 +159,14 @@ var graph_schema_default = {
           type: "number",
           description: "The size that positions snap to, in pixels of the canvas.",
           exclusiveMinimum: 0
+        },
+        stack_style: {
+          type: "string",
+          enum: [
+            "shape",
+            "box"
+          ],
+          description: "How the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. The DAG keeps every block that the stack does not hold out of the shape or the box. So switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box."
         }
       },
       required: [
@@ -166,7 +174,8 @@ var graph_schema_default = {
         "spacing",
         "placement",
         "snap",
-        "snap_size"
+        "snap_size",
+        "stack_style"
       ],
       additionalProperties: false,
       description: 'How the DAG arranges the board. Changing the direction or the spacing through the command { "package": "blockr.graph", "id": "relayout" } lays the whole board out again.'
@@ -219,7 +228,7 @@ var GRAPH = { package: "blockr.graph", id: "graph_plugin" };
 var defaultState = {
   positions: {},
   stacks: {},
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 }
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" }
 };
 function graphState(board, plugin = GRAPH) {
   const state = board.plugins[plugin.package]?.[plugin.id];
@@ -246,7 +255,7 @@ function isMove(value) {
   return isObject(value) && isPoint(value.from) && isPoint(value.to);
 }
 function isLayout(value) {
-  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number";
+  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number" && (value.stack_style === "shape" || value.stack_style === "box");
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -402,6 +411,10 @@ var PLACEMENTS = [
   ["repulsion", "Repulsion"],
   ["beside", "Beside"]
 ];
+var STACK_STYLES = [
+  ["shape", "Shape"],
+  ["box", "Box"]
+];
 function layoutLevel(layout, core) {
   const relayout = (args) => async () => {
     await core.commands.run(core.id("blockr.graph", "relayout"), args, "user", { notifier: () => void 0 });
@@ -450,7 +463,16 @@ function layoutLevel(layout, core) {
       label: "Snap size\u2026",
       detail: `${String(layout.snap_size)} px`,
       pick: () => snapSizeLevel(layout.snap_size, core)
-    }
+    },
+    ...STACK_STYLES.map(
+      ([style, label]) => ({
+        kind: "item",
+        heading: "Stacks",
+        label,
+        checked: layout.stack_style === style,
+        pick: () => [{ id: core.id("blockr.graph", "set_stack_style"), args: { stack_style: style } }]
+      })
+    )
   ];
   return { title: "Layout", rows };
 }
@@ -540,7 +562,7 @@ function canvasOf(board, state) {
       points2[id] = entry;
     }
   }
-  return { board, positions: state.positions, points: points2, collapsed };
+  return { board, positions: state.positions, points: points2, collapsed, style: state.layout.stack_style };
 }
 function stackOf(board) {
   const held = /* @__PURE__ */ new Map();
@@ -565,11 +587,14 @@ function expandedBox(canvas, stack2) {
   const box = bounds(blocks.flatMap((block) => boxOfBlock(canvas, block) ?? []));
   return box === void 0 ? void 0 : padded(box, STACK_PADDING);
 }
-function paddedBoxes(canvas, stack2) {
-  return (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => {
-    const box = boxOfBlock(canvas, block);
-    return box === void 0 ? [] : [padded(box, STACK_PADDING)];
-  });
+function covered(style, blocks) {
+  if (style === "shape") return blocks.map((box2) => padded(box2, STACK_PADDING));
+  const box = bounds(blocks);
+  return box === void 0 ? [] : [padded(box, STACK_PADDING)];
+}
+function coveredBoxes(canvas, stack2) {
+  const blocks = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+  return covered(canvas.style, blocks);
 }
 function shownBox(canvas, stack2) {
   const point = canvas.points[stack2];
@@ -685,10 +710,12 @@ function beside(canvas, added, gap) {
   return { positions: {}, points: {} };
 }
 function stackBoxes(canvas, nodes, isAdded) {
-  return nodes.flatMap((node) => {
-    if (node.kind !== "block" || node.stack === null || isAdded(node) || canvas.collapsed.has(node.stack)) return [];
-    return [[node.stack, padded(node.box, STACK_PADDING)]];
-  });
+  const held = /* @__PURE__ */ new Map();
+  for (const node of nodes) {
+    if (node.kind !== "block" || node.stack === null || isAdded(node) || canvas.collapsed.has(node.stack)) continue;
+    held.set(node.stack, [...held.get(node.stack) ?? [], node.box]);
+  }
+  return [...held].flatMap(([stack2, boxes]) => covered(canvas.style, boxes).map((box) => [stack2, box]));
 }
 function* rings(step) {
   yield [0, 0];
@@ -709,7 +736,7 @@ function shownBoxes(canvas) {
   const boxes = canvasNodes(canvas).map((node) => node.box);
   for (const stack2 of Object.keys(canvas.board.stacks)) {
     if (canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) continue;
-    boxes.push(...paddedBoxes(canvas, stack2));
+    boxes.push(...coveredBoxes(canvas, stack2));
   }
   return boxes;
 }
@@ -757,7 +784,7 @@ import { Constraint, Solver, Variable } from "./vpsc-35683e50.js";
 var ROUNDS = 8;
 var FIXED_WEIGHT = 1e6;
 var SLACK = 0.5;
-function project(bodies, targets, gap, smoothing = 1) {
+function project(bodies, targets, gap, style, smoothing = 1) {
   const n = bodies.length;
   const sat = bodies.map((body2) => ({ x: body2.x, y: body2.y, w: body2.w, h: body2.h }));
   const body = (i) => bodies[i] ?? { x: 0, y: 0, w: 0, h: 0, holder: null };
@@ -867,6 +894,31 @@ function project(bodies, targets, gap, smoothing = 1) {
     check(i, j);
     check(j, i);
   }
+  const members = /* @__PURE__ */ new Map();
+  for (const [i, b] of bodies.entries()) {
+    if (style === "box" && b.holder !== null && b.asOne !== true && b.fixed === void 0) {
+      members.set(b.holder, [...members.get(b.holder) ?? [], i]);
+    }
+  }
+  const boxOf = (of, where) => padded(bounds(of.map(where)) ?? NONE, STACK_PADDING);
+  const satBoxes = new Map([...members].map(([stack2, of]) => [stack2, boxOf(of, (i) => sat[i] ?? NONE)]));
+  const guard = (stack2, i) => {
+    const off = apart(sat[i] ?? NONE, satBoxes.get(stack2) ?? NONE);
+    const axis = off.x >= off.y ? "x" : "y";
+    let added = 0;
+    for (const j of members.get(stack2) ?? []) {
+      const sep = Math.min(need(i, j, axis), Math.abs(at2(axis, i) - at2(axis, j)));
+      if (kept2(axis, i, j) >= sep - SLACK) continue;
+      keep(axis, i, j, sep);
+      added++;
+    }
+    return added;
+  };
+  for (const [stack2, box2] of satBoxes) {
+    for (let i = 0; i < n; i++) {
+      if (body(i).holder !== stack2 && distance(sat[i] ?? NONE, box2) < 2 * gap) guard(stack2, i);
+    }
+  }
   const solve = (axis) => {
     const vars = bodies.map((_, i) => new Variable(goal[axis][i] ?? 0, isFixed(i) ? FIXED_WEIGHT : 1));
     const held = [...constraints[axis]].flatMap(([k, sep]) => {
@@ -901,6 +953,12 @@ function project(bodies, targets, gap, smoothing = 1) {
         added++;
         check(i, j);
         check(j, i);
+      }
+      for (const [stack2, of] of members) {
+        const box2 = boxOf(of, (i) => boxes[i] ?? NONE);
+        for (const [i, b] of boxes.entries()) {
+          if (body(i).holder !== stack2 && overlaps(b, box2)) added += guard(stack2, i);
+        }
       }
       if (added === 0) break;
     }
@@ -949,15 +1007,15 @@ function closeUp(canvas, stack2, gap) {
     return { x: box.x - ux * by, y: box.y - uy * by };
   });
   const bodies = [...nodes.map((node) => bodyOf(node)), fixedBox(small, "none")];
-  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap));
+  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap, canvas.style));
 }
 function clearBox(canvas, stack2, gap) {
-  const blocks = paddedBoxes(canvas, stack2);
-  if (blocks.length === 0) return NO_CHANGES;
+  const covers = coveredBoxes(canvas, stack2);
+  if (covers.length === 0) return NO_CHANGES;
   const nodes = roomNodes(canvas).filter((node) => node.stack !== stack2);
-  const fixed = blocks.map((box) => ({ ...box, holder: stack2, asOne: true, fixed: "inside" }));
+  const fixed = covers.map((box) => ({ ...box, holder: stack2, asOne: true, fixed: "inside" }));
   const bodies = [...nodes.map((node) => bodyOf(node)), ...fixed];
-  return changesOf(canvas, nodes, project(bodies, bodies, gap));
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style));
 }
 function makeRoom(canvas, added, moved, gap) {
   const holds2 = (stack2, of) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => of.has(block));
@@ -988,20 +1046,22 @@ function clearStacks(canvas, stacks, kept2, gap) {
 }
 function pushing(canvas, nodes, push, gap) {
   const bodies = nodes.map((node) => bodyOf(node, push(node)));
-  return changesOf(canvas, nodes, project(bodies, bodies, gap), (i) => bodies[i]?.fixed !== void 0);
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style), (i) => bodies[i]?.fixed !== void 0);
 }
 function asStack(node) {
   if (node.kind === "stack") return node.id;
   return node.asOne ? node.stack : null;
 }
 function roomNodes(canvas, split = /* @__PURE__ */ new Set()) {
+  const whole2 = (stack2) => canvas.style === "box" && !split.has(stack2);
   const blocks = canvasNodes(canvas).flatMap((node) => {
     if (node.kind !== "block") return [];
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
-    return [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
+    return whole2(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack2) => {
-    if (!canvas.collapsed.has(stack2) && canvas.points[stack2] === void 0) return [];
+    const expanded = !canvas.collapsed.has(stack2) && canvas.points[stack2] === void 0;
+    if (expanded && !whole2(stack2)) return [];
     const box = shownBox(canvas, stack2);
     return box === void 0 ? [] : [{ kind: "stack", id: stack2, box, stack: stack2, asOne: false }];
   });
@@ -1590,6 +1650,20 @@ var layoutCommands = [
       const state = graphState(board);
       return state === void 0 ? [] : { patches: settingPatches(state, { snap, snap_size }) };
     }
+  }),
+  command({
+    id: "set_stack_style",
+    label: "Set stack style",
+    description: "Sets how the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box, in the same step.",
+    args: object(
+      { stack_style: setting("stack_style", "How the DAG draws a stack that shows its blocks.") },
+      ["stack_style"]
+    ),
+    preflight: (board, _args, context) => passes(stateFailures(board), context),
+    run(board, { stack_style }) {
+      const state = graphState(board);
+      return state === void 0 ? [] : { patches: settingPatches(state, { stack_style }) };
+    }
   })
 ];
 function settingPatches(state, settings) {
@@ -1790,7 +1864,12 @@ function afterStep(board, before, plugin) {
     blocks: /* @__PURE__ */ new Set([...added.blocks, ...moved]),
     stacks: /* @__PURE__ */ new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))])
   };
-  const room = grown.size === 0 ? NO_CHANGES : snapChanges(canvas, clearStacks(canvas, grown, kept2, gapOf(state.layout.spacing)), state.layout);
+  const boxed = prior?.layout.stack_style === "shape" && state.layout.stack_style === "box";
+  const expanded = (id) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
+  const rounds = boxed ? Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)).map((id) => /* @__PURE__ */ new Set([id])) : [grown].filter((stacks) => stacks.size > 0);
+  const gap = gapOf(state.layout.spacing);
+  const cleared = rounds.reduce((done, stacks) => merged(done, clearStacks(changed(canvas, done), stacks, kept2, gap)), NO_CHANGES);
+  const room = rounds.length === 0 ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed2, room);
   const pushed = (ids, of) => [...ids].filter((id) => !of.has(id));
   return [
@@ -1823,8 +1902,8 @@ function grownStacks(before, after) {
 }
 function reaches(before, after, stack2, was, now) {
   if (after.collapsed.has(stack2) || before.collapsed.has(stack2)) return !within(now, was);
-  const old = paddedBoxes(before, stack2);
-  return paddedBoxes(after, stack2).some((box) => !old.some((other) => within(box, other)));
+  const old = coveredBoxes(before, stack2);
+  return coveredBoxes(after, stack2).some((box) => !old.some((other) => within(box, other)));
 }
 function reshaped(before, after, stack2) {
   const was = before.board.stacks[stack2]?.blocks ?? [];
@@ -2109,7 +2188,7 @@ var OPTIONS = {
 };
 var shapes = /* @__PURE__ */ new Map();
 function stackShape(canvas, stack2, moving = NO_CHANGES) {
-  if (canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
+  if (canvas.style === "box" || canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
   const members = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
   const around = bounds(members);
   if (around === void 0) return void 0;
@@ -2251,7 +2330,8 @@ function elementsOf(drawing) {
         shows,
         handles,
         shape: shape === void 0 ? "" : shapePath(shape, corner),
-        nameAt: shape === void 0 ? 0 : nameAt(canvas, id, corner)
+        nameAt: shape === void 0 ? 0 : nameAt(canvas, id, corner),
+        style: canvas.style
       }
     });
   }
@@ -2782,14 +2862,18 @@ function DrawnStack({ data, selected }) {
     {
       className: "blockr-graph-stack",
       "data-shows": data.shows,
+      "data-style": data.style,
       "data-selected": selected ? "" : void 0,
       style: { "--blockr-graph-stack-color": color, "--blockr-graph-stack-name-at": `${String(data.nameAt)}px` },
-      children: data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
+      children: data.shows === "expanded" && data.style === "shape" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-head", children: [
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
           collapse2
         ] })
+      ] }) : data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
+        /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-head", children: /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }) }),
+        collapse2
       ] }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-title", children: [
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-label", children: data.name }),

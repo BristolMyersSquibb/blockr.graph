@@ -94,6 +94,20 @@ describe("a drag", () => {
     expect(dropped({ x: 300, y: 0 })).toEqual([]);
   });
 
+  test("joins a block that the user drops anywhere in the box of an expanded stack under the stack style box", () => {
+    // The stack s of the test before, which the DAG draws as its box.
+    const board = boardOf({
+      blocks: { p: "P", q: "Q", r: "R", x: "X" },
+      stacks: { s: ["p", "q", "r"] },
+      state: {
+        positions: { p: { x: 0, y: 0 }, q: { x: 0, y: 200 }, r: { x: 300, y: 200 }, x: { x: 600, y: 0 } },
+        layout: { ...defaultState.layout, stack_style: "box" },
+      },
+    });
+    const start = canvasOf(board, stateOf(board));
+    expect([...joins(start, { positions: { x: { x: 300, y: 0 } }, points: {} }, ["b:x"])]).toEqual([["x", "s"]]);
+  });
+
   test("joins the stack of the smallest box that holds the block, and nothing where a stack is dragged", () => {
     const start = canvas();
     const s3 = shownBox(start, "s3");
