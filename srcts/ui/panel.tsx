@@ -42,7 +42,7 @@
 // closes it as well, unless it is pinned. A pinned panel closes as well once
 // what its advanced action is about leaves the board.
 
-import type { BlockId, Board, BoardObject, CoreApi, Delta, FrontendModule, Target } from "@blockr/core";
+import type { BlockId, Board, BoardActionId, BoardObject, CoreApi, Delta, FrontendModule, Target } from "@blockr/core";
 import { Button, ToggleButton } from "@blockr/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
@@ -281,21 +281,39 @@ function PanelView({
 }
 
 // The element in which core mounts the advanced action on the target, a new
-// one for each mount, as core's dialog mounts one: core mounts it as React
-// commits the element, and unmounts it once React has finished the work in
-// which the element went. A module written in React then unmounts its own
-// root at once, before core empties the element. Within that work, React would
-// put the unmount off until core had emptied the element, and then fail to
-// remove what it drew. A new element for each mount keeps such a late unmount
-// from emptying the next mount.
+// one for each mount, as core's dialog mounts one.
+// The panel calls core's mount() once React has finished the work in which it
+// committed the element.
+// Where the element has gone by then, the panel does not call mount().
+// Core's forms draw with flushSync().
+// Within React's work, its effects included, flushSync() flushes nothing.
+// React would then log an error, and draw the form only after mount() had
+// returned.
+// Core unmounts the advanced action once React has finished the work in which
+// the element went.
+// A module written in React then unmounts its own root at once, before core
+// empties the element.
+// Within that work, React would put the unmount off until core had emptied the
+// element, and then fail to remove what it drew.
+// Core runs the cleanup of an async render() only once the render() resolves.
+// That may be after core has unmounted the advanced action.
+// A new element for each mount keeps such a late cleanup from emptying the
+// next mount.
 function PanelBody({ args, target }: { args: PlaceArgs; target: Target }): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = body.current;
     if (el === null) return;
-    const unmount = args.mount(el, target);
+    let unmount: (() => void) | undefined;
+    let gone = false;
+    queueMicrotask(() => {
+      if (!gone) unmount = args.mount(el, target);
+    });
     return () => {
-      queueMicrotask(unmount);
+      gone = true;
+      queueMicrotask(() => {
+        unmount?.();
+      });
     };
   }, [args, target]);
   return <div ref={body} className="blockr-graph-panel-body" />;
@@ -342,7 +360,7 @@ function drawnOf(el: HTMLElement, object: BoardObject, stacks: ReadonlyMap<Block
 
 // The one board object that the deltas add for which a menu offers the board
 // action, or undefined where they add none or several.
-function addedTarget(core: CoreApi, action: string, deltas: readonly Delta[] | undefined): BoardObject | undefined {
+function addedTarget(core: CoreApi, action: BoardActionId, deltas: readonly Delta[] | undefined): BoardObject | undefined {
   if (deltas === undefined) return undefined;
   const added: BoardObject[] = deltas.flatMap((delta) => [
     ...Object.keys(delta.blocks?.add ?? {}).map((block) => ({ block })),
@@ -353,9 +371,11 @@ function addedTarget(core: CoreApi, action: string, deltas: readonly Delta[] | u
   return offered.length === 1 ? offered[0] : undefined;
 }
 
-// Whether a menu of the target offers the board action with the id given.
-function offers(core: CoreApi, target: Target, action: string): boolean {
-  return core.boardActions.on(target).some((each) => each.id === action);
+// Whether a menu of the target offers the board action with the Id given, as
+// core hands it the panel. Each board action that on() gives has its package
+// and its id within the package, which core.id() makes the Id of.
+function offers(core: CoreApi, target: Target, action: BoardActionId): boolean {
+  return core.boardActions.on(target).some((each) => core.id(each.package, each.id) === action);
 }
 
 // Whether the board holds every block, link and stack that the target names.
