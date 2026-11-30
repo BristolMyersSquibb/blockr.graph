@@ -17,6 +17,7 @@ import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rowTexts, ste
 import { act } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BLOCK_HEIGHT, blockWidth } from "../../geometry/index.ts";
+import { loadDagre } from "../../layout/index.ts";
 import { defaultState, GRAPH } from "../../state/index.ts";
 import type { GraphState } from "../../state/index.ts";
 import * as graph from "./index.ts";
@@ -158,6 +159,11 @@ describe("the DAG's canvas", () => {
   });
 
   test("draws no node for a block until the class's start gives it a position", async () => {
+    // The class's start lays the board out once dagre has loaded. Loaded
+    // before the module mounts, dagre lets start do so within the act() of
+    // the mount, so that React draws the nodes there, and not in a task that
+    // no act() wraps, which React would warn about.
+    await loadDagre();
     const { el, core } = await mounted(helloWith(undefined));
     await vi.waitFor(() => {
       expect(nodeIds(el)).toHaveLength(7);
