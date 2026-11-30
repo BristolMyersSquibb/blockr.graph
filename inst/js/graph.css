@@ -261,6 +261,7 @@
 }
 .blockr-graph-stack[data-style=shape] .blockr-graph-stack-head {
   bottom: auto;
+  justify-content: space-between;
   box-sizing: border-box;
   height: 20px;
   max-width: none;

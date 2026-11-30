@@ -53,18 +53,19 @@ export const STACK_WIDTH = 170;
 export const STACK_HEIGHT = 44;
 
 // The head of an expanded stack under the stack style shape: a row that
-// holds the button that collapses the stack and, after it, the stack's name
-// (../ui/nodes.tsx).
+// holds the stack's name and, at its right end, the button that collapses
+// the stack (../ui/nodes.tsx).
 // - The row is as tall as the button, 20 px.
-// - The name is a line of semi-bold 12 px text, 4 px after the button. Its
-//   width comes from its length, at 7 px for a character, and it is capped
-//   at 160 px. The DAG draws a longer name cut at that width.
+// - The name is a line of semi-bold 12 px text, at least 4 px before the
+//   button. Its width comes from its length, at 7 px for a character, and it
+//   is capped at 160 px. The DAG draws a longer name cut at that width.
 // - The stack covers the row with 10 px around it.
 // - The row starts 10 px within the padding around the stack's topmost block,
 //   so that what the stack covers around the row starts where that padding
-//   starts. The button then ends 6 px left of where a link enters the middle
-//   of the block's mark from above, and further for a block whose name is
-//   wider than its mark.
+//   starts. It reaches at least as far as 10 px short of where that padding
+//   ends (./canvas.ts). So the button starts right of where a link enters the
+//   middle of the block's mark from above, by 6 px less than half the width
+//   of the block's node, unless the name pushes it further right.
 export const HEAD_HEIGHT = 20;
 const HEAD_BUTTON = 20;
 const HEAD_GAP = 4;

@@ -290,8 +290,9 @@
  * stack style has it, or the small box of a collapsed stack or of a stack
  * that holds no block, which holds its name and the number of its blocks.
  * Under the stack style shape, an expanded stack's head sits inside its
- * shape, above the topmost of its blocks: the button that collapses the
- * stack, then its name, where the DAG places them (../../ui/elements.ts).
+ * shape, above the topmost of its blocks: its name, and the button that
+ * collapses the stack at the head's right end, where the DAG places them
+ * (../../ui/elements.ts).
  * Under box, its name sits above its box, and its button in the box's top
  * right corner.
  * Under shape, the node of an expanded stack takes no pointer, so that a
@@ -357,6 +358,7 @@
 
 .blockr-graph-stack[data-style="shape"] .blockr-graph-stack-head {
   bottom: auto;
+  justify-content: space-between;
   box-sizing: border-box;
   height: 20px;
   max-width: none;

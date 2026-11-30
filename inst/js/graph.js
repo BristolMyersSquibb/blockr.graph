@@ -601,7 +601,7 @@ function headOf(blocks, name) {
   const [first] = [...blocks].sort((a, b) => top(a) - top(b) || left(a) - left(b));
   if (first === void 0) return void 0;
   const padding = padded(first, STACK_PADDING);
-  const w = headWidth(name);
+  const w = Math.max(headWidth(name), padding.w - 2 * HEAD_INDENT);
   const row = { x: left(padding) + HEAD_INDENT + w / 2, y: top(padding), w, h: HEAD_HEIGHT };
   return { row, box: padded(row, HEAD_MARGIN) };
 }
@@ -2942,8 +2942,8 @@ function DrawnStack({ data, selected }) {
       children: data.shows === "expanded" && data.head !== null ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-head", style: { left: data.head.x, top: data.head.y, width: data.head.width }, children: [
-          collapse2,
-          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name })
+          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
+          collapse2
         ] })
       ] }) : data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-head", children: /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }) }),

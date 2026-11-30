@@ -94,17 +94,26 @@ describe("the canvas", () => {
     expect(coveredBoxes(boxed, "s3")).toEqual([]);
   });
 
-  test("puts the head of an expanded stack above its topmost block, of two as high the leftmost, starting within its padding", () => {
+  test("puts the head of an expanded stack above its topmost block, of two as high the leftmost, within its padding", () => {
     // Blocks a and b are as high, so the head sits above a, the leftmost.
     // Its row is centred on the top edge of the padding around a, 26 + 20 =
-    // 46 px above a's middle, and starts 10 px within that padding.
+    // 46 px above a's middle. It starts 10 px within that padding, which is
+    // 72 px wide, and the short name leaves it as wide as the padding less
+    // 10 px at either end.
     const head = stackHead(canvas, "s1");
-    expect(head?.row).toEqual({ x: -36 + 10 + headWidth("s1") / 2, y: -46, w: headWidth("s1"), h: 20 });
+    expect(headWidth("s1")).toBeLessThan(52);
+    expect(head?.row).toEqual({ x: -36 + 10 + 26, y: -46, w: 52, h: 20 });
     expect(head?.box).toEqual(padded(head?.row ?? { x: 0, y: 0, w: 0, h: 0 }, 10));
     // The stack's box holds the head, which reaches 20 px above the padding.
     expect(expandedBox(canvas, "s1")).toMatchObject({ y: -10, h: 112 });
     expect(stackHead(canvas, "s2")).toBeUndefined();
     expect(stackHead(canvas, "s3")).toBeUndefined();
+  });
+
+  test("widens the head of an expanded stack for a long name", () => {
+    const named = { ...canvas, board: { ...board, stacks: { ...board.stacks, s1: { name: "A much longer name", blocks: ["a", "b"], color: null } } } };
+    expect(stackHead(named, "s1")?.row.w).toBe(headWidth("A much longer name"));
+    expect(headWidth("A much longer name")).toBeGreaterThan(52);
   });
 
   test("shows each block with a position but those of collapsed stacks, then each stack shown as one box", () => {

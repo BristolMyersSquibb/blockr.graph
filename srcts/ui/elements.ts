@@ -11,9 +11,9 @@
 //   top left corner, as React Flow takes the position of a node with a
 //   parentId. Under the stack style shape, the node draws the stack's shape
 //   within the box (../shape), which alone takes the pointer, with the
-//   stack's head inside it, above the topmost of its blocks: the button that
-//   collapses the stack, then its name. Under box, it draws the box, with the
-//   stack's name above it. A collapsed stack, and a stack that holds
+//   stack's head inside it, above the topmost of its blocks: its name, and
+//   the button that collapses the stack at the head's right end. Under box,
+//   it draws the box, with the stack's name above it. A collapsed stack, and a stack that holds
 //   no block, is a node
 //   of the box that holds its name and the number of its blocks, and the
 //   blocks of a collapsed stack get no node.

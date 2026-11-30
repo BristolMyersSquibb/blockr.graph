@@ -5,7 +5,7 @@ import type { BlockRegistry, Board, RegistryEntry, RegistryId } from "@blockr/co
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { Position } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, headWidth, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
 import { shapePath, stackShape } from "../shape/index.ts";
 import { defaultState, GRAPH } from "../state/index.ts";
 import type { GraphState, Layout } from "../state/index.ts";
@@ -446,8 +446,9 @@ describe("a stack", () => {
     expect(s1.data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
     expect(s1.data.shape).toMatch(/^M.+Z$/);
     // The head starts 10 px within the padding around block a, which starts
-    // the box, and its row ends 10 px within the box's top edge.
-    expect(s1.data.head).toEqual({ x: 10, y: 10, width: headWidth("s1") });
+    // the box, and its row ends 10 px within the box's top edge. The short
+    // name leaves it as wide as that padding, 72 px, less 10 px at either end.
+    expect(s1.data.head).toEqual({ x: 10, y: 10, width: 52 });
     expect(s1.data.style).toBe("shape");
     expect(s1.style).toEqual({ pointerEvents: "none" });
   });
@@ -469,7 +470,7 @@ describe("a stack", () => {
     // middle of q, whose padding starts the box at -36, and the head starts
     // 10 px within it. The head's row is centred on the top edge of that
     // padding, and its box, 10 px around the row, starts the box.
-    expect(stackNode(drawn(board).nodes, "s").data.head).toEqual({ x: 200 + 10, y: 10, width: headWidth("s") });
+    expect(stackNode(drawn(board).nodes, "s").data.head).toEqual({ x: 200 + 10, y: 10, width: 52 });
   });
 
   test("that is collapsed, or holds no block, draws no shape, and takes the pointer on all its box", () => {

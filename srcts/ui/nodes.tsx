@@ -29,9 +29,9 @@
 //   borders where it has none, a default of the DAG's own. How an expanded
 //   stack draws depends on the layout's stack style:
 //   - Under shape, it draws its shape around its blocks (../shape), and its
-//     head inside the shape, above the topmost of them: its button, then its
-//     name. Only the shape and the head take the pointer, so that a press
-//     beside the shape lands on what lies under it.
+//     head inside the shape, above the topmost of them: its name, and its
+//     button at the head's right end. Only the shape and the head take the
+//     pointer, so that a press beside the shape lands on what lies under it.
 //   - Under box, it draws its box around its blocks, with its name above the
 //     box, and all of the box takes the pointer. Its button sits in the box's
 //     top right corner.
@@ -202,8 +202,8 @@ function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
             <path d={data.shape} />
           </svg>
           <span className="blockr-graph-stack-head" style={{ left: data.head.x, top: data.head.y, width: data.head.width }}>
-            {collapse}
             <span className="blockr-graph-stack-name">{data.name}</span>
+            {collapse}
           </span>
         </>
       ) : data.shows === "expanded" ? (

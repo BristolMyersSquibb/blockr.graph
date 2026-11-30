@@ -97,11 +97,13 @@ export function expandedBox(canvas: Canvas, stack: StackId): Box | undefined {
 }
 
 // The head of an expanded stack under the stack style shape, from the boxes
-// of its blocks and its name: the row with the button that collapses the
-// stack and the stack's name (./sizes.ts).
+// of its blocks and its name: the row with the stack's name and the button
+// that collapses the stack (./sizes.ts).
 // - Its `row` is where the DAG draws the head. It is centred on the top edge
-//   of the padding around the topmost block, of two as high the leftmost,
-//   and starts HEAD_INDENT within that padding.
+//   of the padding around the topmost block, of two as high the leftmost.
+//   It starts HEAD_INDENT within that padding, and is as wide as the name and
+//   the button take, or as the padding less HEAD_INDENT at either end where
+//   that is wider.
 // - Its `box` is what the head adds to what the stack covers: the row with
 //   HEAD_MARGIN around it, which the stack's shape holds (../shape).
 export interface Head {
@@ -115,7 +117,7 @@ export function headOf(blocks: readonly Box[], name: string): Head | undefined {
   const [first] = [...blocks].sort((a, b) => top(a) - top(b) || left(a) - left(b));
   if (first === undefined) return undefined;
   const padding = padded(first, STACK_PADDING);
-  const w = headWidth(name);
+  const w = Math.max(headWidth(name), padding.w - 2 * HEAD_INDENT);
   const row = { x: left(padding) + HEAD_INDENT + w / 2, y: top(padding), w, h: HEAD_HEIGHT };
   return { row, box: padded(row, HEAD_MARGIN) };
 }

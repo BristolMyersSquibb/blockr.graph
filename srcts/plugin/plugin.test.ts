@@ -163,10 +163,9 @@ describe("making room around the stacks that a step grows or forms", () => {
   });
 
   test("makes room around a stack whose head a rename widens over a block", () => {
-    // The head of s starts 10 px within the padding around block a and ends
-    // 15 px right of a's middle, so block x sits 119 px right of the box of
-    // the head. Renamed, the head ends 134 px right of a's middle, where x
-    // starts.
+    // The box of the head of s ends where the padding around block a ends, 36
+    // px right of a's middle, so block x sits 98 px right of it. Renamed, the
+    // head's box ends 134 px right of a's middle, where x starts.
     const before = boardOf({ blocks: { a: "A", x: "X" }, stacks: { s: ["a"] }, state: { positions: { a: at(0, 0), x: at(150, -46) } } });
     expect(intruders(canvasOf(before, stateOf(before)), gap - 0.5)).toEqual([]);
     const board = { ...before, stacks: { s: { name: "A much longer name", blocks: ["a"], color: null } } };

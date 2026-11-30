@@ -30,17 +30,17 @@ const between: BoardSpec = {
 
 describe("a stack's shape", () => {
   test("holds a block with the padding around it, with round corners, and its head above it", () => {
-    // The padding around block a reaches 46 px above and below its middle.
-    // The head of s, 31 px wide, is centred on the padding's top edge and
-    // starts 10 px within it, at x = -26, and the shape holds it with 10 px
-    // around it.
+    // The padding around block a reaches 36 px left and right of its middle,
+    // and 46 px above and below it. The head of s is centred on the padding's
+    // top edge, from 10 px within the padding to 10 px short of its end, and
+    // the shape holds it with 10 px around it.
     const shape = shapeOf({ blocks: { a: "A" }, stacks: { s: ["a"] }, state: { positions: { a: at(0, 0) } } });
-    for (const point of [at(0, 0), at(31, 0), at(-31, 0), at(0, 41), at(0, -41), at(26, 36), at(-20, -46), at(0, -60)]) {
+    for (const point of [at(0, 0), at(31, 0), at(-31, 0), at(0, 41), at(0, -41), at(26, 36), at(-20, -46), at(20, -46), at(0, -60)]) {
       expect(withinShape(shape, point), JSON.stringify(point)).toBe(true);
     }
     // Beyond the padding, in the corner of the box around the padding, above
     // the head, and beside it.
-    for (const point of [at(41, 0), at(0, 51), at(34, 44), at(0, -71), at(30, -51)]) {
+    for (const point of [at(41, 0), at(0, 51), at(34, 44), at(0, -71), at(45, -51)]) {
       expect(withinShape(shape, point), JSON.stringify(point)).toBe(false);
     }
   });
