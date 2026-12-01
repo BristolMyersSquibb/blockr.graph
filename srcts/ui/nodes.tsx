@@ -40,9 +40,9 @@
 //   coordinates. So the head takes a press wherever a link crosses it, and
 //   the link shows blurred through the pill. How the rest of an expanded
 //   stack draws depends on the layout's stack style:
-//   - Under shape, it draws its shape around its blocks and its head
-//     (../shape). Only the shape takes the pointer, so that a press beside
-//     the shape lands on what lies under it.
+//   - Under bubble and hull, it draws its shape around its blocks and its
+//     head: a bubble or a hull (../shape). Only the shape takes the pointer,
+//     so that a press beside the shape lands on what lies under it.
 //   - Under box, it draws its box around its blocks and its head, and all of
 //     the box takes the pointer.
 //   A collapsed stack holds its name inside its small box, with the number of

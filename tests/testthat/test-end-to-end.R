@@ -153,7 +153,7 @@ test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
     "'.react-flow__node[data-id=\"s:joins\"] .blockr-graph-stack')"
   )
   style <- function() app$get_js(paste0(joins, ".dataset.style"))
-  expect_identical(style(), "shape")
+  expect_identical(style(), "bubble")
 
   # Layout, on the DAG's toolbar, opens its menu, whose row Box sets the
   # stack style.
@@ -194,10 +194,10 @@ test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
   )
 
   wait_until(
-    function() identical(style(), "shape"),
+    function() identical(style(), "bubble"),
     function() "the undo to draw the stack Joins as a shape again"
   )
-  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "shape")
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "bubble")
 })
 
 test_that("a link drawn to a variadic block's placeholder takes a place", {

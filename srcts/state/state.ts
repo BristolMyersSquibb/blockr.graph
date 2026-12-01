@@ -24,7 +24,7 @@ export const GRAPH: Pick<PluginClassId, "package" | "id"> = { package: "blockr.g
 export const defaultState: GraphState = {
   positions: {},
   stacks: {},
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" },
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" },
 };
 
 // The DAG's state on the board, under the package and the id of the plugin's
@@ -79,7 +79,7 @@ function isLayout(value: Json | undefined): value is Layout {
     (value.placement === "repulsion" || value.placement === "beside") &&
     typeof value.snap === "boolean" &&
     typeof value.snap_size === "number" &&
-    (value.stack_style === "shape" || value.stack_style === "box")
+    (value.stack_style === "bubble" || value.stack_style === "hull" || value.stack_style === "box")
   );
 }
 

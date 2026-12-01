@@ -163,10 +163,11 @@ var graph_schema_default = {
         stack_style: {
           type: "string",
           enum: [
-            "shape",
+            "bubble",
+            "hull",
             "box"
           ],
-          description: "How the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Either holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the shape or the box. So switching the style moves the blocks that the new shapes or boxes cover out of them, as switching to box moves the blocks that lie in a stack's box, beside its shape."
+          description: "How the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds each of them and bends around every block that the stack does not hold, hull draws the convex hull of them with round corners, and box draws the box around them. Each holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the bubble, the hull or the box. So switching the style moves the blocks that a stack's new bubble, hull or box covers out of it, as switching from bubble to box moves the blocks that lie in a stack's box, beside its bubble."
         }
       },
       required: [
@@ -228,7 +229,7 @@ var GRAPH = { package: "blockr.graph", id: "graph_plugin" };
 var defaultState = {
   positions: {},
   stacks: {},
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" }
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" }
 };
 function graphState(board, plugin = GRAPH) {
   const state = board.plugins[plugin.package]?.[plugin.id];
@@ -255,7 +256,7 @@ function isMove(value) {
   return isObject(value) && isPoint(value.from) && isPoint(value.to);
 }
 function isLayout(value) {
-  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number" && (value.stack_style === "shape" || value.stack_style === "box");
+  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number" && (value.stack_style === "bubble" || value.stack_style === "hull" || value.stack_style === "box");
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -412,7 +413,8 @@ var PLACEMENTS = [
   ["beside", "Beside"]
 ];
 var STACK_STYLES = [
-  ["shape", "Shape"],
+  ["bubble", "Bubble"],
+  ["hull", "Hull"],
   ["box", "Box"]
 ];
 function layoutLevel(layout, core) {
@@ -529,6 +531,60 @@ function overlaps(a, b, gap = 0) {
 }
 var EPSILON = 1e-6;
 
+// srcts/geometry/hull.ts
+function convexHull(points2) {
+  const sorted = [...points2].sort((a, b) => a.x - b.x || a.y - b.y);
+  const turns = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0;
+  const half = (from) => {
+    const chain = [];
+    for (const point of from) {
+      for (; ; ) {
+        const [a, b] = [chain.at(-2), chain.at(-1)];
+        if (a === void 0 || b === void 0 || turns(a, b, point)) break;
+        chain.pop();
+      }
+      chain.push(point);
+    }
+    return chain.slice(0, -1);
+  };
+  if (sorted.length < 3) return sorted;
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+function grownHull(points2, by, steps) {
+  const around = 4 * steps;
+  const circles = points2.flatMap(
+    (point) => Array.from({ length: around }, (_, i) => {
+      const angle = 2 * Math.PI * i / around;
+      return { x: point.x + by * Math.cos(angle), y: point.y + by * Math.sin(angle) };
+    })
+  );
+  return convexHull(circles);
+}
+function slices(polygon, band) {
+  const ys = polygon.map((point) => point.y);
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  if (!Number.isFinite(top) || !Number.isFinite(bottom)) return [];
+  const boxes = [];
+  for (let k = Math.floor(top / band); k * band < bottom; k++) {
+    const [y0, y1] = [Math.max(k * band, top), Math.min((k + 1) * band, bottom)];
+    if (y1 <= y0) continue;
+    const xs = [...spanAt(polygon, y0), ...spanAt(polygon, y1), ...polygon.filter((p) => p.y > y0 && p.y < y1).map((p) => p.x)];
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    boxes.push({ x: (left + right) / 2, y: (y0 + y1) / 2, w: right - left, h: y1 - y0 });
+  }
+  return boxes;
+}
+function spanAt(polygon, y) {
+  const xs = [];
+  for (const [i, a] of polygon.entries()) {
+    const b = polygon[(i + 1) % polygon.length] ?? a;
+    if (y < Math.min(a.y, b.y) || y > Math.max(a.y, b.y)) continue;
+    if (a.y === b.y) xs.push(a.x, b.x);
+    else xs.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+  }
+  return xs;
+}
+
 // srcts/geometry/sizes.ts
 var MARK = 32;
 var NAME_OFFSET = 4;
@@ -610,12 +666,29 @@ function topmost(boxes) {
   const left = (box) => box.x - box.w / 2;
   return [...boxes].sort((a, b) => top(a) - top(b) || left(a) - left(b))[0];
 }
+var HULL_BAND = 10;
+var HULL_STEPS = 4;
 function covered(style, blocks, name) {
   const head = headOf(style, blocks, name);
+  if (style === "hull") return slices(hullOf(blocks, head), HULL_BAND);
   const boxes = [...blocks.map((box2) => padded(box2, STACK_PADDING)), ...head === void 0 ? [] : [head.box]];
-  if (style === "shape") return boxes;
+  if (style === "bubble") return boxes;
   const box = bounds(boxes);
   return box === void 0 ? [] : [box];
+}
+function hullOf(blocks, head) {
+  const corners = blocks.flatMap((box) => [
+    { x: box.x - box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+    { x: box.x - box.w / 2, y: box.y + box.h / 2 }
+  ]);
+  const inset = STACK_PADDING - HEAD_MARGIN;
+  const line = head === void 0 ? [] : [
+    { x: head.row.x - head.row.w / 2 + inset, y: head.row.y },
+    { x: head.row.x + head.row.w / 2 - inset, y: head.row.y }
+  ];
+  return grownHull([...corners, ...line], STACK_PADDING, HULL_STEPS);
 }
 function blockBoxes(canvas, stack2) {
   return (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
@@ -1134,9 +1207,11 @@ function roomNodes(canvas, split = /* @__PURE__ */ new Set()) {
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
     return whole2(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
-  const heads = Object.keys(canvas.board.stacks).flatMap((stack2) => {
+  const parts = Object.keys(canvas.board.stacks).flatMap((stack2) => {
     const head = canvas.style === "box" || split.has(stack2) ? void 0 : stackHead(canvas, stack2);
-    return head === void 0 ? [] : [{ kind: "head", id: stack2, box: head.box, stack: stack2, asOne: true }];
+    if (head === void 0) return [];
+    const boxes = canvas.style === "hull" ? coveredBoxes(canvas, stack2) : [head.box];
+    return boxes.map((box) => ({ kind: "part", id: stack2, box, stack: stack2, asOne: true }));
   });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack2) => {
     const expanded = !canvas.collapsed.has(stack2) && canvas.points[stack2] === void 0;
@@ -1144,7 +1219,7 @@ function roomNodes(canvas, split = /* @__PURE__ */ new Set()) {
     const box = shownBox(canvas, stack2);
     return box === void 0 ? [] : [{ kind: "stack", id: stack2, box, stack: stack2, asOne: false }];
   });
-  return [...blocks, ...heads, ...stacks];
+  return [...blocks, ...parts, ...stacks];
 }
 function bodyOf(node, fixed) {
   const holder = node.kind === "stack" ? null : node.stack;
@@ -1164,7 +1239,7 @@ function changesOf(canvas, nodes, places, skip) {
     const first = stack2 === null ? void 0 : moves3.get(stack2);
     const [dx, dy] = first === void 0 ? [place.x - node.box.x, place.y - node.box.y] : [first.x, first.y];
     if (stack2 !== null && first === void 0) moves3.set(stack2, { x: dx, y: dy });
-    if (node.kind === "head" || Math.hypot(dx, dy) < LEAST) continue;
+    if (node.kind === "part" || Math.hypot(dx, dy) < LEAST) continue;
     const changes = nodeChanges(canvas, node, shifted(node.box, dx, dy));
     Object.assign(positions, changes.positions);
     Object.assign(points2, changes.points);
@@ -2279,6 +2354,7 @@ function stackShape(canvas, stack2, moving = NO_CHANGES) {
   const blocks = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
   const head = headOf(canvas.style, blocks, canvas.board.stacks[stack2]?.name ?? "");
   if (head === void 0) return void 0;
+  if (canvas.style === "hull") return { points: hullOf(blocks, head) };
   const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
   const around = bounds([...blocks, head.box]) ?? head.box;
   const near = { ...around, w: around.w + 4 * REACH3, h: around.h + 4 * REACH3 };

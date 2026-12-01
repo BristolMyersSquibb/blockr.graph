@@ -71,7 +71,7 @@ test_that("R writes the empty parts of the default state as JSON objects", {
             "placement": "repulsion",
             "snap": false,
             "snap_size": 20,
-            "stack_style": "shape"
+            "stack_style": "bubble"
           }
         },
         "version": 1

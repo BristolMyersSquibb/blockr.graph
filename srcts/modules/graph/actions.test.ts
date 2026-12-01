@@ -235,7 +235,7 @@ describe("Layout", () => {
     await menu?.pick("Layout");
     const rows = menu?.level()?.rows ?? [];
     const checked = rows.flatMap((row) => (row.kind === "item" && row.checked === true ? [row.label] : []));
-    expect(checked).toEqual(["Top to bottom", "Normal", "Repulsion", "Shape"]);
+    expect(checked).toEqual(["Top to bottom", "Normal", "Repulsion", "Bubble"]);
     expect(rows.find((row) => row.label === "Snap to grid")).toMatchObject({ checked: false });
     expect(menu?.level()?.title).toBe("Layout");
   });
@@ -280,11 +280,11 @@ describe("Layout", () => {
     const { core } = await start();
     const menu = stub?.menu({ board: true });
     await menu?.pick("Layout");
-    expect((menu?.level()?.rows ?? []).flatMap((row) => (row.kind === "item" && row.heading === "Stacks" ? [row.label] : []))).toEqual(["Shape", "Box"]);
+    expect((menu?.level()?.rows ?? []).flatMap((row) => (row.kind === "item" && row.heading === "Stacks" ? [row.label] : []))).toEqual(["Bubble", "Hull", "Box"]);
     await menu?.pick("Box");
     expect(dag(core).layout.stack_style).toBe("box");
     core.store.undo();
-    expect(dag(core).layout.stack_style).toBe("shape");
+    expect(dag(core).layout.stack_style).toBe("bubble");
   });
 });
 

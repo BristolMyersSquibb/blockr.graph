@@ -9,8 +9,8 @@
 //   set_placement of blockr.graph.
 // - Snap to grid, which turns snapping on or off, and the snap size, in a
 //   level of its own, which both run set_snap of blockr.graph.
-// - The two stack styles, Shape and Box, under the heading Stacks, which run
-//   set_stack_style of blockr.graph.
+// - The three stack styles, Bubble, Hull and Box, under the heading Stacks,
+//   which run set_stack_style of blockr.graph.
 //
 // It checks the current direction, spacing, placement and stack style, and
 // Snap to grid while snapping is on, as today's menu shows the current
@@ -44,7 +44,8 @@ const PLACEMENTS: readonly (readonly [Layout["placement"], string])[] = [
 ];
 
 const STACK_STYLES: readonly (readonly [Layout["stack_style"], string])[] = [
-  ["shape", "Shape"],
+  ["bubble", "Bubble"],
+  ["hull", "Hull"],
   ["box", "Box"],
 ];
 

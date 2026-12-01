@@ -299,11 +299,11 @@
  * React Flow's viewport portal, above the nodes and the links, even those
  * that a selection raises, on a pill of frosted glass: a veil of half card
  * over what lies under it, blurred, so that a link under the head shows
- * through it, faint. While the pointer is over the head, the pill takes a tint of
- * the stack's colour and a ring in that colour.
- * Under shape, the node of an expanded stack takes no pointer, so that a
- * press beside its shape lands on what lies under it, while the shape and
- * the head take it.
+ * through it, faint. While the pointer is over the head, the pill takes a
+ * tint of the stack's colour and a ring in that colour.
+ * Under bubble and hull, the node of an expanded stack draws its shape and
+ * takes no pointer, so that a press beside its shape lands on what lies
+ * under it, while the shape takes it.
  */
 .blockr-graph-stack {
   position: relative;
@@ -315,7 +315,7 @@
   background: color-mix(in oklab, var(--blockr-graph-stack-color) 7%, transparent);
 }
 
-.blockr-graph-stack[data-shows="expanded"][data-style="shape"] {
+.blockr-graph-stack[data-shows="expanded"]:not([data-style="box"]) {
   border: none;
   background: none;
 }
@@ -324,7 +324,7 @@
   border-style: dashed;
 }
 
-.blockr-graph-stack[data-selected]:not([data-shows="expanded"][data-style="shape"]) {
+.blockr-graph-stack[data-selected]:is([data-shows="collapsed"], [data-shows="empty"], [data-style="box"]) {
   outline: 2px solid var(--bk-color-primary);
   outline-offset: 2px;
 }

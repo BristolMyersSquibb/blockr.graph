@@ -94,6 +94,24 @@ describe("a drag", () => {
     expect(dropped({ x: 300, y: 0 })).toEqual([]);
   });
 
+  test("joins a block that the user drops inside the hull of an expanded stack under the stack style hull, as in the corner of an L, which its bubble leaves out", () => {
+    // The stack s of the test before.
+    const spec = {
+      blocks: { p: "P", q: "Q", r: "R", x: "X" },
+      stacks: { s: ["p", "q", "r"] },
+      state: { positions: { p: { x: 0, y: 0 }, q: { x: 0, y: 200 }, r: { x: 300, y: 200 }, x: { x: 600, y: 0 } } },
+    };
+    const dropped = (stack_style: "bubble" | "hull", point: { x: number; y: number }) => {
+      const board = boardOf({ ...spec, state: { ...spec.state, layout: { ...defaultState.layout, stack_style } } });
+      return [...joins(canvasOf(board, stateOf(board)), { positions: { x: point }, points: {} }, ["b:x"])];
+    };
+    // In the corner of the L, which the hull covers and the bubble does not.
+    expect(dropped("hull", { x: 120, y: 120 })).toEqual([["x", "s"]]);
+    expect(dropped("bubble", { x: 120, y: 120 })).toEqual([]);
+    // Above r, beyond the hull's edge from p to r.
+    expect(dropped("hull", { x: 300, y: 0 })).toEqual([]);
+  });
+
   test("joins a block that the user drops on the head of an expanded stack", () => {
     // The head of s sits above block p, on the top edge of the padding
     // around p, 46 px above p's middle, so the head's middle lies 56 px

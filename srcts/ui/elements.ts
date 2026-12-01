@@ -9,9 +9,9 @@
 // - A stack is a group node behind its blocks: its box fits its blocks and
 //   its head, and each of its blocks gives React Flow its position relative
 //   to the box's top left corner, as React Flow takes the position of a node
-//   with a parentId. Under the stack style shape, the node draws the stack's
-//   shape within the box (../shape), which alone takes the pointer. Under
-//   box, it draws the box. A collapsed stack, and a stack that holds no
+//   with a parentId. Under the stack styles bubble and hull, the node draws
+//   the stack's shape within the box, a bubble or a hull (../shape), which
+//   alone takes the pointer. Under box, it draws the box. A collapsed stack, and a stack that holds no
 //   block, is a node of the box that holds its name and the number of its
 //   blocks, and the blocks of a collapsed stack get no node.
 // - An expanded stack's node gives where its head sits on the canvas, as the
@@ -142,7 +142,8 @@ export interface StackData extends Record<string, unknown> {
   // head keeps, or null for a stack that shows no head. The head is as wide
   // as its name and its chevron, which the row's width estimates, and keeps
   // to the end of the row that the stack style gives: the right end under
-  // box, at the box's top right corner, and the left end under shape.
+  // box, at the box's top right corner, and the left end under bubble and
+  // hull.
   readonly head: { readonly x: number; readonly y: number; readonly width: number; readonly end: "left" | "right" } | null;
   // How the DAG draws the stack where it shows expanded, as the layout's
   // stack style has it.

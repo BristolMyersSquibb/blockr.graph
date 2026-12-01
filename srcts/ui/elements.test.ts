@@ -450,7 +450,7 @@ describe("a stack", () => {
     // within that padding, sits on its top edge, 20 px tall, and is as wide
     // as the name and the chevron take.
     expect(s1.data.head).toEqual({ x: -26, y: -66, width: headWidth("s1"), end: "left" });
-    expect(s1.data.style).toBe("shape");
+    expect(s1.data.style).toBe("bubble");
     expect(s1.style).toEqual({ pointerEvents: "none" });
   });
 
@@ -464,7 +464,19 @@ describe("a stack", () => {
     expect(s1.style).toBeUndefined();
   });
 
-  test("puts its head above its topmost block under the stack style shape, and at the top right corner of its box under box", () => {
+  test("that the DAG shows expanded under the stack style hull draws its hull in its box, which alone takes the pointer, with its head above its topmost block", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "hull" } });
+    const canvas = canvasOf(board, stateOf(board));
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    const box = expandedBox(canvas, "s1");
+    const hull = stackShape(canvas, "s1");
+    if (box === undefined || hull === undefined) throw new Error("No hull");
+    expect(s1.data.shape).toBe(shapePath(hull, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+    expect(s1.data).toMatchObject({ shows: "expanded", style: "hull", head: { x: -26, y: -66, width: headWidth("s1"), end: "left" } });
+    expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("puts its head above its topmost block under the stack style bubble, and at the top right corner of its box under box", () => {
     const spec = {
       blocks: { p: "P", q: "Q" },
       stacks: { s: ["q", "p"] },

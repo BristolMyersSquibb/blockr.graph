@@ -21,9 +21,11 @@ test("loads dagre once", async () => {
 
 describe.each(["compact", "normal", "loose"] as const)("a layout with the spacing %s", (spacing) => {
   test.each([
-    { direction: "TB", style: "shape" },
+    { direction: "TB", style: "bubble" },
     { direction: "TB", style: "box" },
-    { direction: "LR", style: "shape" },
+    { direction: "TB", style: "hull" },
+    { direction: "LR", style: "bubble" },
+    { direction: "LR", style: "hull" },
     { direction: "LR", style: "box" },
   ] as const)("keeps each stack's box one gap from other nodes and boxes, laid out $direction under the stack style $style", ({ direction, style }) => {
     const settings = { direction, spacing };
@@ -100,7 +102,7 @@ describe("laying the board out", () => {
   });
 
   test("gives the same positions whatever positions the blocks had", () => {
-    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" };
+    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" };
     const board = layeredBoard({ ...SHAPES.small, seed: 5 });
     const laid = layOut(dagre, canvasOf(board, stateOf(board)), layout);
     const moved = withState(board, { positions: laid.positions });

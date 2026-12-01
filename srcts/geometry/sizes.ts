@@ -64,13 +64,14 @@ export const STACK_HEIGHT = 44;
 // - The stack covers the row with 10 px around it.
 // - The row sits on the top edge of a box of the stack's: under the stack
 //   style box, the box around its blocks with STACK_PADDING, and under
-//   shape, that padding around its topmost block (./canvas.ts). So the
+//   bubble and hull, that padding around its topmost block (./canvas.ts).
+//   So the
 //   padding lies between the row and the topmost block, and a link that
 //   comes into that block from above shows its arrow there, 8 px long, with
 //   8 px of the link above it. Under box, the row ends 10 px within that
-//   box's right edge, and under shape, it starts 10 px within its left
-//   edge, so that what the stack covers around the row ends or starts where
-//   the box does.
+//   box's right edge, and under bubble and hull, it starts 10 px within its
+//   left edge, so that what the stack covers around the row ends or starts
+//   where the box does.
 export const HEAD_HEIGHT = 20;
 const HEAD_START = 8;
 const HEAD_GAP = 2;

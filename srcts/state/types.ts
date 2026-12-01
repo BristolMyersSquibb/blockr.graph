@@ -74,6 +74,6 @@ export type Layout = {
    * @exclusiveMinimum 0
    */
   readonly snap_size: number;
-  /** How the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Either holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the shape or the box. So switching the style moves the blocks that the new shapes or boxes cover out of them, as switching to box moves the blocks that lie in a stack's box, beside its shape. */
-  readonly stack_style: "shape" | "box";
+  /** How the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds each of them and bends around every block that the stack does not hold, hull draws the convex hull of them with round corners, and box draws the box around them. Each holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the bubble, the hull or the box. So switching the style moves the blocks that a stack's new bubble, hull or box covers out of it, as switching from bubble to box moves the blocks that lie in a stack's box, beside its bubble. */
+  readonly stack_style: "bubble" | "hull" | "box";
 };

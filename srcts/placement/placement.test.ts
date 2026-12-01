@@ -161,7 +161,7 @@ describe("fitting in what a step adds", () => {
   });
 
   test.each([
-    ["shape", at(200, 0)],
+    ["bubble", at(200, 0)],
     ["box", at(200, -3 * GAP)],
   ] as const)("under Beside keeps a block that it adds out of what a stack covers, which the stack style %s gives", (stack_style, where) => {
     // The block n starts between the blocks a and b of the stack s, a gap

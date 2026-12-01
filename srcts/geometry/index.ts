@@ -14,6 +14,7 @@ export {
   coveredBoxes,
   expandedBox,
   headOf,
+  hullOf,
   merged,
   NO_CHANGES,
   nodeChanges,

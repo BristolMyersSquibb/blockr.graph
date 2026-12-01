@@ -1,35 +1,52 @@
 // The shape that the DAG draws an expanded stack as, in place of its box,
-// under the stack style shape, which the layout holds
-// (https://github.com/BristolMyersSquibb/blockr.graph/issues/28): a rounded
-// shape that holds each of the stack's blocks with STACK_PADDING around it,
-// and the stack's head with HEAD_MARGIN around it, and covers as little else
-// as it can. Under box, the DAG draws the box.
+// under the stack styles bubble and hull, which the layout holds
+// (https://github.com/BristolMyersSquibb/blockr.graph/issues/28). Under box,
+// the DAG draws the box.
 //
-// - Bubble Sets draw it (./vendor.ts). Around a block, the shape keeps the
-//   padding, with round corners. Where two blocks of the stack sit close, it
-//   swells between them. It reaches a block that sits apart from the others
-//   through a narrow strip, which routes around the nodes that the stack does
-//   not hold.
-// - It keeps clear of every node that the canvas shows and the stack does not
-//   hold, and of the heads of the other stacks, but for what a drag moves.
-//   So the shapes that a drag passes over stay as they are while the user
-//   drags.
-// - Bubble Sets keep STACK_PADDING around what the shape holds. So the DAG
-//   gives them the head as a line along the middle of its row, as long as
-//   the row less HEAD_MARGIN at either end, which they wrap with the row's
-//   height and HEAD_MARGIN around it.
-// - Where Bubble Sets find no shape, the shape is the stack's box.
+// - Under bubble, the shape is a rounded shape that holds each of the
+//   stack's blocks with STACK_PADDING around it, and the stack's head with
+//   HEAD_MARGIN around it, and covers as little else as it can:
+//   - Bubble Sets draw it (./vendor.ts). Around a block, the shape keeps the
+//     padding, with round corners. Where two blocks of the stack sit close,
+//     it swells between them. It reaches a block that sits apart from the
+//     others through a narrow strip, which routes around the nodes that the
+//     stack does not hold.
+//   - It keeps clear of every node that the canvas shows and the stack does
+//     not hold, and of the heads of the other stacks, but for what a drag
+//     moves. So the shapes that a drag passes over stay as they are while
+//     the user drags.
+//   - Bubble Sets keep STACK_PADDING around what the shape holds. So the DAG
+//     gives them the head as a line along the middle of its row, as long as
+//     the row less HEAD_MARGIN at either end, which they wrap with the row's
+//     height and HEAD_MARGIN around it.
+//   - Where Bubble Sets find no shape, the shape is the stack's box.
+// - Under hull, the shape is the convex hull of the stack's blocks and its
+//   head, grown by STACK_PADDING with round corners (../geometry). It keeps
+//   clear of nothing, so making room keeps the nodes that the stack does not
+//   hold out of all of it.
 // - The DAG tests the shape where a dropped block joins a stack
-//   (../ui/moves.ts). Placing and making room test the boxes of the stack's
-//   blocks, each with the padding, and the box of its head, which the shape
-//   holds (../geometry).
+//   (../ui/moves.ts). Placing and making room test the boxes that the stack
+//   covers (../geometry).
 //
-// It reads nothing on the page. The DAG keeps the last shapes that it
+// It reads nothing on the page. The DAG keeps the last bubbles that it
 // computed, by what each depends on, so that a drag computes again only the
-// shapes of the stacks whose blocks it moves.
+// bubbles of the stacks whose blocks it moves.
 
 import type { StackId } from "@blockr/core";
-import { bounds, boxOfBlock, canvasNodes, expandedBox, HEAD_MARGIN, headOf, NO_CHANGES, overlaps, padded, STACK_PADDING, stackHead } from "../geometry/index.ts";
+import {
+  bounds,
+  boxOfBlock,
+  canvasNodes,
+  expandedBox,
+  HEAD_MARGIN,
+  headOf,
+  hullOf,
+  NO_CHANGES,
+  overlaps,
+  padded,
+  STACK_PADDING,
+  stackHead,
+} from "../geometry/index.ts";
 import type { Box, Canvas, CanvasNode, Changes } from "../geometry/index.ts";
 import type { Point } from "../state/index.ts";
 import { BubbleSets } from "./vendor.ts";
@@ -79,14 +96,15 @@ const OPTIONS = {
 const shapes = new Map<string, Shape>();
 
 // The shape of the stack where it shows expanded under the stack style
-// shape, or undefined where the stack style is box, or where the stack is
-// collapsed, holds no block, or none of its blocks has a position. The moves
-// of a drag name the nodes that the shape does not keep clear of.
+// bubble or hull, or undefined where the stack style is box, or where the
+// stack is collapsed, holds no block, or none of its blocks has a position.
+// The moves of a drag name the nodes that a bubble does not keep clear of.
 export function stackShape(canvas: Canvas, stack: StackId, moving: Changes = NO_CHANGES): Shape | undefined {
   if (canvas.style === "box" || canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
   const blocks = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
   const head = headOf(canvas.style, blocks, canvas.board.stacks[stack]?.name ?? "");
   if (head === undefined) return undefined;
+  if (canvas.style === "hull") return { points: hullOf(blocks, head) };
   const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
   const around = bounds([...blocks, head.box]) ?? head.box;
   const near = { ...around, w: around.w + 4 * REACH, h: around.h + 4 * REACH };

@@ -18,11 +18,15 @@
 // a stack moves aside as a block does. A collapsed stack, and a stack that
 // holds no block, is one node of its box, whose blocks move with it by one
 // distance. An expanded stack moves as one as the stack style has it:
-// - Under shape, it is a node for each of its blocks, the block's box with
-//   the padding, and a node of the box of its head, which its shape holds
+// - Under bubble, it is a node for each of its blocks, the block's box with
+//   the padding, and a node of the box of its head, which its bubble holds
 //   (../shape). Those nodes move by one distance (./project.ts). So the nodes
 //   around the stack keep the gap from the padding around its blocks and
 //   from its head, rather than from its box.
+// - Under hull, it is a node for each of its blocks, as under bubble, and a
+//   node for each box that covers its hull, band by band (../geometry),
+//   which move by one distance. So the nodes around the stack keep the gap
+//   from its hull.
 // - Under box, it is one node of its box, which holds its head.
 // The blocks of an expanded stack that holds a block that the step adds
 // move one by one instead, as blocks in no stack do, so that they make room
@@ -177,15 +181,17 @@ function pushing(canvas: Canvas, nodes: readonly RoomNode[], push: (node: RoomNo
 }
 
 // A node that making room moves: a node that the DAG shows, the box of an
-// expanded stack under the stack style box, with its head, or under shape
-// the box of a block of an expanded stack that moves as one, with the
-// padding, where `asOne` holds, or the box of the stack's head.
-type RoomNode = (CanvasNode & { readonly asOne: boolean }) | HeadNode;
+// expanded stack under the stack style box, with its head, or under bubble
+// and hull the box of a block of an expanded stack that moves as one, with
+// the padding, where `asOne` holds, or another box that the stack covers.
+type RoomNode = (CanvasNode & { readonly asOne: boolean }) | PartNode;
 
-// The head of an expanded stack under the stack style shape, which moves as
-// one with the stack's blocks and sets no position itself.
-interface HeadNode {
-  readonly kind: "head";
+// A box that an expanded stack covers besides the boxes of its blocks, which
+// moves as one with the stack's blocks and sets no position itself: under
+// the stack style bubble, the box of the stack's head, and under hull, each
+// box that covers its hull.
+interface PartNode {
+  readonly kind: "part";
   readonly id: StackId;
   readonly box: Box;
   readonly stack: StackId;
@@ -193,8 +199,8 @@ interface HeadNode {
 }
 
 // The stack that the node moves as one with: the stack of a stack's node, of
-// the box of one of its blocks or of its head, or null for a block that
-// moves on its own.
+// the box of one of its blocks or of another box that it covers, or null
+// for a block that moves on its own.
 function asStack(node: RoomNode): StackId | null {
   if (node.kind === "stack") return node.id;
   return node.asOne ? node.stack : null;
@@ -203,13 +209,14 @@ function asStack(node: RoomNode): StackId | null {
 // The nodes that making room moves, each in the order that the board holds
 // it: each block in no stack, each collapsed stack and each stack that holds
 // no block as one node of its box, and each expanded stack as the stack
-// style has it. Under shape, each block of the stack is a node of the
+// style has it. Under bubble, each block of the stack is a node of the
 // block's box with the padding, and its head a node of its box, and those
-// nodes move as one. Under box, the stack is one node of its box, which
-// holds its head. An expanded stack that `split` names gives its blocks as
-// nodes of their own instead, as the DAG shows them, which move one by one,
-// and its head no node, since the DAG places the head anew once they have
-// moved.
+// nodes move as one. Under hull, each block is such a node, and each box
+// that covers its hull a node, and those nodes move as one. Under box, the
+// stack is one node of its box, which holds its head. An expanded stack that
+// `split` names gives its blocks as nodes of their own instead, as the DAG
+// shows them, which move one by one, and nothing else, since the DAG places
+// its head and its hull anew once they have moved.
 function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): RoomNode[] {
   const whole = (stack: StackId) => canvas.style === "box" && !split.has(stack);
   const blocks = canvasNodes(canvas).flatMap((node): RoomNode[] => {
@@ -217,9 +224,11 @@ function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): Roo
     if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
     return whole(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
-  const heads = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
+  const parts = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
     const head = canvas.style === "box" || split.has(stack) ? undefined : stackHead(canvas, stack);
-    return head === undefined ? [] : [{ kind: "head", id: stack, box: head.box, stack, asOne: true }];
+    if (head === undefined) return [];
+    const boxes = canvas.style === "hull" ? coveredBoxes(canvas, stack) : [head.box];
+    return boxes.map((box) => ({ kind: "part", id: stack, box, stack, asOne: true }));
   });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
     const expanded = !canvas.collapsed.has(stack) && canvas.points[stack] === undefined;
@@ -227,7 +236,7 @@ function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): Roo
     const box = shownBox(canvas, stack);
     return box === undefined ? [] : [{ kind: "stack", id: stack, box, stack, asOne: false }];
   });
-  return [...blocks, ...heads, ...stacks];
+  return [...blocks, ...parts, ...stacks];
 }
 
 function bodyOf(node: RoomNode, fixed?: Push): Body {
@@ -242,7 +251,7 @@ function fixedBox(box: Box, push: Push): Body {
 // The changes of the nodes that the places move, in the order of the nodes,
 // but for those that `skip` names by their index. The blocks of a stack that
 // moves as one all move as its first block moves, which they move with, and
-// its head sets no position.
+// the other boxes that it covers set no position.
 function changesOf(canvas: Canvas, nodes: readonly RoomNode[], places: readonly Point[], skip?: (i: number) => boolean): Changes {
   const positions: Record<BlockId, Point> = {};
   const points: Record<StackId, Point> = {};
@@ -254,7 +263,7 @@ function changesOf(canvas: Canvas, nodes: readonly RoomNode[], places: readonly 
     const first = stack === null ? undefined : moves.get(stack);
     const [dx, dy] = first === undefined ? [place.x - node.box.x, place.y - node.box.y] : [first.x, first.y];
     if (stack !== null && first === undefined) moves.set(stack, { x: dx, y: dy });
-    if (node.kind === "head" || Math.hypot(dx, dy) < LEAST) continue;
+    if (node.kind === "part" || Math.hypot(dx, dy) < LEAST) continue;
     const changes = nodeChanges(canvas, node, shifted(node.box, dx, dy));
     Object.assign(positions, changes.positions);
     Object.assign(points, changes.points);

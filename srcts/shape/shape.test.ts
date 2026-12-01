@@ -5,6 +5,7 @@
 
 import { describe, expect, test } from "vitest";
 import { canvasOf, NO_CHANGES } from "../geometry/index.ts";
+import { defaultState } from "../state/index.ts";
 import type { Changes } from "../geometry/index.ts";
 import { boardOf, stateOf } from "../testing/index.ts";
 import type { BoardSpec } from "../testing/index.ts";
@@ -86,6 +87,37 @@ describe("a stack's shape", () => {
     const canvas = canvasOf(board, stateOf(board));
     expect(stackShape(canvas, "s")).toBeUndefined();
     expect(stackShape(canvas, "t")).toBeUndefined();
+  });
+});
+
+// The stack s holds p, q and r in an L: q below p, and r to the right of q,
+// under the stack style given.
+const ell = (stack_style: "bubble" | "hull"): BoardSpec => ({
+  blocks: { p: "P", q: "Q", r: "R" },
+  stacks: { s: ["p", "q", "r"] },
+  state: { positions: { p: at(0, 0), q: at(0, 300), r: at(300, 300) }, layout: { ...defaultState.layout, stack_style } },
+});
+
+describe("a stack's hull", () => {
+  test("covers the corner of an L of the stack's blocks, which its bubble leaves out", () => {
+    expect(withinShape(shapeOf(ell("hull")), at(150, 150))).toBe(true);
+    expect(withinShape(shapeOf(ell("bubble")), at(150, 150))).toBe(false);
+  });
+
+  test("keeps the padding around each block and the head, with round corners, and reaches no further", () => {
+    // The line from the top right corner of p to that of r runs 42 px above
+    // the canvas's diagonal through the origin, so the hull, 20 px beyond
+    // it, keeps (220, 80) outside. Below q and r, it reaches 20 px past
+    // their nodes, 46 px below their middles.
+    const hull = shapeOf(ell("hull"));
+    for (const point of [at(0, 41), at(-31, 150), at(150, 341), at(-30, 340), at(0, -70)]) {
+      expect(withinShape(hull, point), JSON.stringify(point)).toBe(true);
+    }
+    // Beyond the padding beside q, below r, past the round corner at the
+    // lower left of q, above the head, and beside the edge from p to r.
+    for (const point of [at(-41, 150), at(150, 351), at(-32, 342), at(0, -81), at(220, 80)]) {
+      expect(withinShape(hull, point), JSON.stringify(point)).toBe(false);
+    }
   });
 });
 

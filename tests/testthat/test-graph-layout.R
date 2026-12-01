@@ -12,7 +12,7 @@ test_that("the default layout runs from top to bottom with normal gaps", {
         placement = "repulsion",
         snap = FALSE,
         snap_size = 20,
-        stack_style = "shape"
+        stack_style = "bubble"
       ),
       class = "graph_layout"
     )
@@ -78,9 +78,16 @@ test_that("the stack style defaults to the blockr option stack_style", {
   expect_identical(graph_layout()[["stack_style"]], "box")
 })
 
+test_that("the layout takes each of the three stack styles", {
+
+  for (style in c("bubble", "hull", "box")) {
+    expect_identical(graph_layout(stack_style = style)[["stack_style"]], style)
+  }
+})
+
 test_that("the layout refuses a stack style it lacks", {
 
-  for (style in list("hull", NA_character_, c("shape", "box"), 1)) {
+  for (style in list("shape", NA_character_, c("bubble", "box"), 1)) {
     expect_error(
       graph_layout(stack_style = style),
       class = "graph_layout_invalid"

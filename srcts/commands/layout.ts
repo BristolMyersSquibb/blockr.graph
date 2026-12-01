@@ -16,10 +16,11 @@
 //   size. Neither moves a block, so neither takes an undo step, and the next
 //   operation or drag snaps.
 // - The command set_stack_style sets how the DAG draws a stack that shows its
-//   blocks, as a shape or as a box. It takes an undo step. Where it switches
-//   from shape to box, the class's afterStep moves out of each stack's box
-//   the blocks that lie in it beside the stack's shape, in the same step. So
-//   one undo puts back both the style and the blocks.
+//   blocks: as a bubble, as a hull or as a box. It takes an undo step. Where
+//   it switches the style, the class's afterStep moves the blocks that a
+//   stack's new bubble, hull or box covers out of it, in the same step, as
+//   the blocks that lie in a stack's box beside its bubble where it switches
+//   from bubble to box. So one undo puts back both the style and the blocks.
 
 import type { Patch } from "@blockr/core";
 import { canvasOf, snapChanges } from "../geometry/index.ts";

@@ -94,8 +94,8 @@ export function keyMoves(canvas: Canvas, moved: ReadonlyMap<string, Point>, layo
 // The stack that each block of the drag joins: where a block that the user
 // dragged, rather than its stack, ends inside a stack that it is not in, it
 // joins that stack, the one with the smallest box where several hold it.
-// Inside an expanded stack under the stack style shape means inside its
-// shape. Otherwise it means inside the stack's box.
+// Inside an expanded stack under the stack styles bubble and hull means
+// inside its shape. Otherwise it means inside the stack's box.
 // The shapes and the boxes are those of the canvas as the drag started, and
 // the shapes do not keep clear of what the moves of the drag move, as the
 // DAG draws them while the drag lasts (../shape).

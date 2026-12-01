@@ -212,7 +212,7 @@ The function also takes four settings that blockr.dag lacks:
   It is `FALSE` by default.
 - Its `snap_size` is the size that positions snap to, 20 pixels of the canvas by default.
 - Its `stack_style` says how the DAG draws a stack that shows its blocks.
-  Under `"shape"`, the default, it draws a rounded shape around them, and under `"box"`, a box.
+  Under `"bubble"`, the default, it draws a rounded shape that bends around the blocks that the stack does not hold, under `"hull"` the convex hull of the blocks, and under `"box"`, a box.
   The default comes from the blockr option `stack_style`, as `options(blockr.stack_style = "box")` sets it.
 
 The function `new_graph_plugin()` takes a layout that `graph_layout()` writes, and refuses any other.

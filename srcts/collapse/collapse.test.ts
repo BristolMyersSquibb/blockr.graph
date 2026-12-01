@@ -30,7 +30,7 @@ function laidOut(shape: keyof typeof SHAPES, layout: Layout): Board {
 }
 
 const layouts: Layout[] = (["TB", "LR"] as const).flatMap((direction) =>
-  (["shape", "box"] as const).map((stack_style) => ({
+  (["bubble", "hull", "box"] as const).map((stack_style) => ({
     direction,
     spacing: "normal",
     placement: "repulsion",

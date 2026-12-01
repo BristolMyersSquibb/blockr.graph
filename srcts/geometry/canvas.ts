@@ -8,15 +8,22 @@
 // - An expanded stack has a head: the row with the stack's name and a
 //   chevron, which is the button that collapses the stack, at the top of the
 //   stack, which the stack covers.
-// - How the DAG draws an expanded stack depends on the layout's stack_style.
-//   Under box, it draws the stack's box, which fits its blocks with
-//   STACK_PADDING around them and its head, which sits at the box's top
-//   right corner. Under shape, it draws a shape that holds each of the stack's
-//   blocks with STACK_PADDING around it, and its head, which sits above its
-//   topmost block (../shape). The stack's box then fits the shape.
+// - How the DAG draws an expanded stack depends on the layout's stack_style
+//   (../shape):
+//   - Under bubble, it draws a rounded shape that holds each of the stack's
+//     blocks with STACK_PADDING around it, and its head, which sits above
+//     its topmost block.
+//   - Under hull, it draws the convex hull of the stack's blocks and its
+//     head, grown by STACK_PADDING with round corners. The head sits above
+//     the topmost block, as under bubble.
+//   - Under box, it draws the stack's box, which fits its blocks with
+//     STACK_PADDING around them and its head, which sits at the box's top
+//     right corner.
+//   The stack's box fits what the DAG draws.
 // - Placing and making room keep the nodes that the stack does not hold out
-//   of what the stack covers: its box under box, and under shape the boxes
-//   of its blocks with that padding and the box of its head.
+//   of what the stack covers: under bubble, the boxes of its blocks with
+//   that padding and the box of its head; under hull, the boxes that cover
+//   its hull, band by band; and under box, its box.
 // - A collapsed stack shows as a box of its own size, centred where its
 //   expanded box is, and its blocks hide.
 // - A stack that holds no block shows as a box of the same size, centred at
@@ -27,6 +34,7 @@ import { isCollapse } from "../state/index.ts";
 import type { GraphState, Layout, Point } from "../state/index.ts";
 import { bounds, padded } from "./box.ts";
 import type { Box } from "./box.ts";
+import { grownHull, slices } from "./hull.ts";
 import { BLOCK_HEIGHT, blockWidth, HEAD_HEIGHT, HEAD_INDENT, HEAD_MARGIN, headWidth, STACK_HEIGHT, STACK_PADDING, STACK_WIDTH } from "./sizes.ts";
 
 // The board with where its blocks and stacks sit.
@@ -102,13 +110,13 @@ export function expandedBox(canvas: Canvas, stack: StackId): Box | undefined {
 // collapses the stack (./sizes.ts).
 // - Its `row` is where the DAG draws the head. It sits on the top edge of
 //   the box that the head sits on: under the stack style box, the box around
-//   the blocks with STACK_PADDING, and under shape, that padding around the
-//   topmost block, of two as high the leftmost. Under box, it ends
-//   HEAD_INDENT within that box's right edge, and under shape, it starts
-//   HEAD_INDENT within that box's left edge. It is as wide as the name and
-//   the chevron take.
+//   the blocks with STACK_PADDING, and under bubble and hull, that padding
+//   around the topmost block, of two as high the leftmost. Under box, it
+//   ends HEAD_INDENT within that box's right edge, and under bubble and
+//   hull, it starts HEAD_INDENT within that box's left edge. It is as wide
+//   as the name and the chevron take.
 // - Its `box` is what the head adds to what the stack covers: the row with
-//   HEAD_MARGIN around it, which the stack's box or shape holds.
+//   HEAD_MARGIN around it, which the stack's bubble, hull or box holds.
 export interface Head {
   readonly row: Box;
   readonly box: Box;
@@ -132,20 +140,55 @@ function topmost(boxes: readonly Box[]): Box | undefined {
   return [...boxes].sort((a, b) => top(a) - top(b) || left(a) - left(b))[0];
 }
 
+// The height of the bands in which boxes cover a stack's hull.
+const HULL_BAND = 10;
+
+// How many corners a hull's round corner takes for each quarter turn.
+const HULL_STEPS = 4;
+
 // What an expanded stack covers, from the boxes of the blocks given and the
 // stack's name, as boxes. The nodes that the stack does not hold keep out of
 // them.
-// - Under the stack style shape, it covers the box of each block with
-//   STACK_PADDING around it, and the box of its head. The stack's shape holds
-//   these boxes.
+// - Under the stack style bubble, it covers the box of each block with
+//   STACK_PADDING around it, and the box of its head. The stack's bubble
+//   holds these boxes, and bends around everything else.
+// - Under hull, it covers the boxes that cover its hull, one for each band
+//   of HULL_BAND px down the canvas, as wide as the hull is within its band.
+//   So the boxes reach past the hull only where its edges slant, by less
+//   than a band.
 // - Under box, it covers the box around all the blocks with that padding and
 //   the box of its head, which is the stack's box.
 export function covered(style: Layout["stack_style"], blocks: readonly Box[], name: string): Box[] {
   const head = headOf(style, blocks, name);
+  if (style === "hull") return slices(hullOf(blocks, head), HULL_BAND);
   const boxes = [...blocks.map((box) => padded(box, STACK_PADDING)), ...(head === undefined ? [] : [head.box])];
-  if (style === "shape") return boxes;
+  if (style === "bubble") return boxes;
   const box = bounds(boxes);
   return box === undefined ? [] : [box];
+}
+
+// The hull of an expanded stack under the stack style hull, from the boxes of
+// its blocks and its head, as the corners of a polygon: the convex hull of
+// the corners of the blocks' boxes and of the line along the middle of the
+// head's row, grown by STACK_PADDING with round corners. So it keeps
+// STACK_PADDING around each block, and HEAD_MARGIN around the head's row, as
+// the line runs HEAD_MARGIN short of either end of the row.
+export function hullOf(blocks: readonly Box[], head: Head | undefined): Point[] {
+  const corners = blocks.flatMap((box) => [
+    { x: box.x - box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+    { x: box.x - box.w / 2, y: box.y + box.h / 2 },
+  ]);
+  const inset = STACK_PADDING - HEAD_MARGIN;
+  const line =
+    head === undefined
+      ? []
+      : [
+          { x: head.row.x - head.row.w / 2 + inset, y: head.row.y },
+          { x: head.row.x + head.row.w / 2 - inset, y: head.row.y },
+        ];
+  return grownHull([...corners, ...line], STACK_PADDING, HULL_STEPS);
 }
 
 // The boxes of the stack's blocks that have a position.

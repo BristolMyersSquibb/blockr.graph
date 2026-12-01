@@ -14,11 +14,13 @@
 #' Under `"beside"`, it moves what a step adds to the nearest free spot
 #' instead, and moves no other block.
 #'
-#' Under the stack style `"shape"`, the DAG draws a stack that shows its
-#' blocks as a rounded shape around them.
+#' Under the stack style `"bubble"`, the DAG draws a stack that shows its
+#' blocks as a rounded shape that holds each of them, and bends around every
+#' block that the stack does not hold.
+#' Under `"hull"`, it draws the convex hull of the blocks, with round corners.
 #' Under `"box"`, it draws a box around them.
-#' Either way, it keeps every block that the stack does not hold out of the
-#' shape or the box.
+#' Each way, it keeps every block that the stack does not hold out of the
+#' bubble, the hull or the box.
 #' The default comes from the blockr option `stack_style`, so an app sets it
 #' with `options(blockr.stack_style = "box")`, and a deployment with the
 #' environment variable `BLOCKR_STACK_STYLE`.
@@ -32,9 +34,9 @@
 #' @param snap Whether every position that the DAG sets snaps to a multiple of
 #'   `snap_size`.
 #' @param snap_size The size that positions snap to, in pixels of the canvas.
-#' @param stack_style `"shape"` or `"box"`: how the DAG draws a stack that
-#'   shows its blocks. It defaults to the blockr option `stack_style`, or to
-#'   `"shape"` where that is not set.
+#' @param stack_style `"bubble"`, `"hull"` or `"box"`: how the DAG draws a
+#'   stack that shows its blocks. It defaults to the blockr option
+#'   `stack_style`, or to `"bubble"` where that is not set.
 #'
 #' @return An object of class `graph_layout`, a list of the six settings.
 #'
@@ -50,7 +52,7 @@ graph_layout <- function(direction = c("TB", "LR"),
                          spacing = c("normal", "compact", "loose"),
                          placement = c("repulsion", "beside"),
                          snap = FALSE, snap_size = 20,
-                         stack_style = blockr_option("stack_style", "shape")) {
+                         stack_style = blockr_option("stack_style", "bubble")) {
 
   if (!is_bool(snap)) {
     blockr_abort(
@@ -67,9 +69,11 @@ graph_layout <- function(direction = c("TB", "LR"),
     )
   }
 
-  if (!is_string(stack_style) || !stack_style %in% c("shape", "box")) {
+  if (!is_string(stack_style) ||
+        !stack_style %in% c("bubble", "hull", "box")) {
     blockr_abort(
-      "The stack style of the DAG is expected to be \"shape\" or \"box\".",
+      "The stack style of the DAG is expected to be \"bubble\", \"hull\" ",
+      "or \"box\".",
       class = "graph_layout_invalid"
     )
   }

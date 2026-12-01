@@ -45,7 +45,7 @@ describe("the projection", () => {
       ],
       [{ x: 40, y: 0 }, { x: 0, y: 0 }],
       gap,
-      "shape",
+      "bubble",
     );
     expect(moved?.x).toBeCloseTo(32 + gap);
     expect(moved?.y).toBeCloseTo(0);
@@ -59,7 +59,7 @@ describe("the projection", () => {
       ],
       [{ x: 0, y: 0 }, { x: 0, y: 0 }],
       gap,
-      "shape",
+      "bubble",
     );
     expect(moved?.x).toBeCloseTo(40);
   });
@@ -71,7 +71,7 @@ describe("the projection", () => {
 
   test("moves the blocks of a stack that moves as one by one distance", () => {
     const bodies = [padded(0, 0), padded(0, 150), pusher(-60, 0)];
-    const [first, second] = project(bodies, bodies, gap, "shape");
+    const [first, second] = project(bodies, bodies, gap, "bubble");
     // The fixed node pushes the first block to the gap beside it, 16 + 70 +
     // 36 = 122 px from its middle, and the second block moves with it.
     expect(first?.x).toBeCloseTo(-60 + 122);
@@ -84,7 +84,7 @@ describe("the projection", () => {
     // corner of the L, in the stack's box, but a gap from each block's
     // padding.
     const bodies = [padded(0, 0), padded(0, 200), padded(200, 200), pusher(200, 0)];
-    const places = project(bodies, bodies, gap, "shape");
+    const places = project(bodies, bodies, gap, "bubble");
     expect(places.slice(0, 3)).toEqual([
       { x: 0, y: 0 },
       { x: 0, y: 200 },
@@ -97,13 +97,13 @@ describe("the projection", () => {
     // 244 px apart, so it would take 2 * (26 + 70 + 46) = 284 px to keep the
     // gap from both. The stack moves aside instead, by 16 + 70 + 36 = 122 px.
     const bodies = [padded(0, 0), padded(0, 244), pusher(0, 122)];
-    const [first, second] = project(bodies, bodies, gap, "shape");
+    const [first, second] = project(bodies, bodies, gap, "bubble");
     expect(Math.abs(first?.x ?? 0)).toBeCloseTo(122);
     expect(second?.x).toBeCloseTo(first?.x ?? 0);
     expect([first?.y, second?.y]).toEqual([0, 244]);
   });
 
-  test("keeps a node out of the box of a stack whose blocks move one by one under the stack style box, but not under shape", () => {
+  test("keeps a node out of the box of a stack whose blocks move one by one under the stack style box, but not under bubble", () => {
     // The blocks p and q of the stack s move one by one, 300 px apart, and the
     // fixed node pushes node n down between them, to 48 px above their
     // middles, into the stack's box.
@@ -115,9 +115,9 @@ describe("the projection", () => {
     // 140 px.
     expect((p?.y ?? 0) - (n?.y ?? 0)).toBeGreaterThanOrEqual(140 - 0.5);
     expect(q?.y).toBeCloseTo(p?.y ?? 0);
-    // Under shape, n keeps the gap from the padding around each block, which
+    // Under bubble, n keeps the gap from the padding around each block, which
     // it does between them, so the blocks stay.
-    const [p2, q2, n2] = project(bodies, bodies, gap, "shape");
+    const [p2, q2, n2] = project(bodies, bodies, gap, "bubble");
     expect([p2, q2]).toEqual([
       { x: 0, y: 0 },
       { x: 300, y: 0 },
@@ -133,7 +133,7 @@ describe("the projection", () => {
       ],
       [{ x: 300, y: 0 }, { x: 200, y: 0 }],
       gap,
-      "shape",
+      "bubble",
     );
     expect((places[1]?.x ?? 0) - (places[0]?.x ?? 0)).toBeGreaterThanOrEqual(32 + gap - 0.5);
   });
@@ -155,10 +155,14 @@ describe("making room for what Repulsion places", () => {
   }
 
   test.each([
-    ["square", "TB", "shape"],
-    ["square", "LR", "shape"],
-    ["wide", "TB", "shape"],
-    ["deep", "LR", "shape"],
+    ["square", "TB", "bubble"],
+    ["square", "LR", "bubble"],
+    ["wide", "TB", "bubble"],
+    ["deep", "LR", "bubble"],
+    ["square", "TB", "hull"],
+    ["square", "LR", "hull"],
+    ["wide", "TB", "hull"],
+    ["deep", "LR", "hull"],
     ["square", "TB", "box"],
     ["square", "LR", "box"],
     ["wide", "TB", "box"],

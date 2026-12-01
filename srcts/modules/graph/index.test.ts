@@ -48,7 +48,7 @@ const state: GraphState = {
     },
     s2: { x: 360, y: 80 },
   },
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "shape" },
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" },
 };
 
 // The board of the fixture, with a stack that holds no block and the DAG's
@@ -291,16 +291,16 @@ describe("the DAG's commands", () => {
     expect([dag(core).positions.a, dag(core).positions.b]).toEqual([cornered.a, cornered.b]);
     expect(dag(core).positions.c).not.toEqual(cornered.c);
     core.store.undo();
-    expect(dag(core).layout.stack_style).toBe("shape");
+    expect(dag(core).layout.stack_style).toBe("bubble");
     expect(dag(core).positions).toEqual(cornered);
   });
 
-  test("set the stack style back to shape without moving a block", async () => {
+  test("set the stack style back to bubble without moving a block", async () => {
     const { core } = await start(boardWith({ ...defaultState, positions: cornered }));
     await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "box" });
     const boxed = dag(core).positions;
-    expect(await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "shape" })).toBe(true);
-    expect(dag(core).layout.stack_style).toBe("shape");
+    expect(await core.commands.run(core.id("blockr.graph", "set_stack_style"), { stack_style: "bubble" })).toBe(true);
+    expect(dag(core).layout.stack_style).toBe("bubble");
     expect(dag(core).positions).toEqual(boxed);
   });
 

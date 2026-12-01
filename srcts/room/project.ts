@@ -27,9 +27,9 @@
 //   leaves it along one axis, the one along which it moves the least, of
 //   those along which it runs into no other fixed node.
 // - The blocks of an expanded stack can move one by one instead. Under the
-//   stack style shape, the other nodes keep the gap from the padding around
-//   each of those blocks. Under box, no node comes into the box of such a
-//   stack that it is not in.
+//   stack styles bubble and hull, the other nodes keep the gap from the
+//   padding around each of those blocks. Under box, no node comes into the
+//   box of such a stack that it is not in.
 //
 // Each axis is one quadratic programme, which VPSC solves exactly, so the
 // same nodes give the same places wherever the DAG runs. Each constraint
