@@ -249,20 +249,22 @@
   stroke-width: 2.5px;
 }
 .blockr-graph .blockr-graph-stack-head {
-  position: absolute;
-  z-index: 1002;
   display: flex;
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
   width: max-content;
   min-width: 0;
+  max-width: 100%;
   height: 20px;
   padding: 0 0 0 8px;
   border-radius: 10px;
   color: inherit;
-  background: color-mix(in oklab, var(--bk-color-card) 50%, transparent);
-  backdrop-filter: blur(1.5px);
+}
+.blockr-graph .blockr-graph-stack-head[data-end] {
+  position: absolute;
+  z-index: 1002;
+  backdrop-filter: blur(2.5px);
   pointer-events: auto;
 }
 .blockr-graph .blockr-graph-stack-head[data-end=right] {
@@ -293,33 +295,29 @@
 .blockr-graph-stack-title {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
   box-sizing: border-box;
   height: 100%;
-  padding: 0 32px 0 12px;
+  padding: 0 10px 0 4px;
   overflow: hidden;
 }
 .blockr-graph-stack-label {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-left: 8px;
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 .blockr-graph-stack-count {
+  padding-left: 8px;
   color: var(--bk-color-muted-foreground);
   font-size: 11px;
   line-height: 14px;
-}
-.blockr-graph .blockr-graph-collapse {
-  position: absolute;
-  top: calc(50% - 10px);
-  right: 6px;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
 }
 .blockr-graph svg[data-collapsed] {
   transform: rotate(-90deg);

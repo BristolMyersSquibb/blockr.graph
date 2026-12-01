@@ -297,10 +297,15 @@
  * It keeps to the end of that row that the DAG gives: the right end in a
  * box, and the left end in a shape. It lies in
  * React Flow's viewport portal, above the nodes and the links, even those
- * that a selection raises, on a pill of frosted glass: a veil of half card
- * over what lies under it, blurred, so that a link under the head shows
- * through it, faint. While the pointer is over the head, the pill takes a
- * tint of the stack's colour and a ring in that colour.
+ * that a selection raises, and blurs what lies under it, so that a link
+ * under the head shows through it, soft, while the head itself shows no
+ * pill. While the pointer is over the head, it shows as a pill: a tint of
+ * the stack's colour, with a ring in that colour.
+ * The small box of a collapsed stack holds the same name and chevron, which
+ * are the button that expands the stack and show as the same pill under the
+ * pointer, above the number of the stack's blocks. A stack that holds no
+ * block holds its name alone, which is no button, lined up with the name of
+ * a collapsed stack.
  * Under bubble and hull, the node of an expanded stack draws its shape and
  * takes no pointer, so that a press beside its shape lands on what lies
  * under it, while the shape takes it.
@@ -351,20 +356,23 @@
 }
 
 .blockr-graph .blockr-graph-stack-head {
-  position: absolute;
-  z-index: 1002;
   display: flex;
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
   width: max-content;
   min-width: 0;
+  max-width: 100%;
   height: 20px;
   padding: 0 0 0 8px;
   border-radius: 10px;
   color: inherit;
-  background: color-mix(in oklab, var(--bk-color-card) 50%, transparent);
-  backdrop-filter: blur(1.5px);
+}
+
+.blockr-graph .blockr-graph-stack-head[data-end] {
+  position: absolute;
+  z-index: 1002;
+  backdrop-filter: blur(2.5px);
   pointer-events: auto;
 }
 
@@ -400,36 +408,31 @@
 .blockr-graph-stack-title {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
   box-sizing: border-box;
   height: 100%;
-  padding: 0 32px 0 12px;
+  padding: 0 10px 0 4px;
   overflow: hidden;
 }
 
 .blockr-graph-stack-label {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-left: 8px;
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .blockr-graph-stack-count {
+  padding-left: 8px;
   color: var(--bk-color-muted-foreground);
   font-size: 11px;
   line-height: 14px;
-}
-
-.blockr-graph .blockr-graph-collapse {
-  position: absolute;
-  top: calc(50% - 10px);
-  right: 6px;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
 }
 
 .blockr-graph svg[data-collapsed] {

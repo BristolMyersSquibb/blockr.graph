@@ -274,14 +274,21 @@ describe("a stack", () => {
     });
   });
 
-  test("collapses through a press on its head, which holds its name", async () => {
+  test("collapses through a press on its head, and expands through a press on its name in its collapsed box", async () => {
     const { el, core } = await mounted();
     expect(button(el, "Collapse Input").textContent).toBe("Input");
     await pointerPress(button(el, "Collapse Input"));
     await vi.waitFor(() => {
       expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
     });
-    expect(button(el, "Expand Input")).toBeDefined();
+    const name = button(el, "Expand Input");
+    expect(name.textContent).toBe("Input");
+    expect(name.closest(".blockr-graph-stack-title")).toBe(nodeOf(el, "s:s1").querySelector(".blockr-graph-stack-title"));
+    await pointerPress(name);
+    await vi.waitFor(() => {
+      expect(nodeIds(el)).toHaveLength(7);
+    });
+    expect(nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack")?.dataset.shows).toBe("expanded");
   });
 
   test("drops the double click that a press on its head starts, whose second click lands on its collapsed box", async () => {
