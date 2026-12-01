@@ -6,10 +6,11 @@
 import { describe, expect, test } from "vitest";
 import { canvasOf, NO_CHANGES } from "../geometry/index.ts";
 import { defaultState } from "../state/index.ts";
+import type { Point } from "../state/index.ts";
 import type { Changes } from "../geometry/index.ts";
 import { boardOf, stateOf } from "../testing/index.ts";
 import type { BoardSpec } from "../testing/index.ts";
-import { shapePath, stackShape, withinShape } from "./index.ts";
+import { shapePath, stackShape } from "./index.ts";
 import type { Shape } from "./index.ts";
 
 function shapeOf(spec: BoardSpec, moving: Changes = NO_CHANGES): Shape {
@@ -20,6 +21,18 @@ function shapeOf(spec: BoardSpec, moving: Changes = NO_CHANGES): Shape {
 }
 
 const at = (x: number, y: number) => ({ x, y });
+
+// Whether the point lies inside the shape.
+function withinShape(shape: Shape, point: Point): boolean {
+  let inside = false;
+  const { points } = shape;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const [a, b] = [points[i], points[j]];
+    if (a === undefined || b === undefined || a.y > point.y === b.y > point.y) continue;
+    if (point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
 
 // The stack s holds p and q, 300 px apart, and block x, which s does not hold,
 // lies between them.

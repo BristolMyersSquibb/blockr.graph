@@ -24,9 +24,8 @@
 //   head, grown by STACK_PADDING with round corners (../geometry). It keeps
 //   clear of nothing, so making room keeps the nodes that the stack does not
 //   hold out of all of it.
-// - The DAG tests the shape where a dropped block joins a stack
-//   (../ui/moves.ts). Placing and making room test the boxes that the stack
-//   covers (../geometry).
+// - Placing and making room test the boxes that the stack covers
+//   (../geometry).
 //
 // It reads nothing on the page. The DAG keeps the last bubbles that it
 // computed, by what each depends on, so that a drag computes again only the
@@ -130,18 +129,6 @@ export function stackShape(canvas: Canvas, stack: StackId, moving: Changes = NO_
   shapes.set(key, shape);
   if (shapes.size > KEPT) shapes.delete(shapes.keys().next().value ?? key);
   return shape;
-}
-
-// Whether the point lies inside the shape.
-export function withinShape(shape: Shape, point: Point): boolean {
-  let inside = false;
-  const { points } = shape;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [a, b] = [points[i], points[j]];
-    if (a === undefined || b === undefined || a.y > point.y === b.y > point.y) continue;
-    if (point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
-  }
-  return inside;
 }
 
 // The SVG path of the shape, from the origin given.

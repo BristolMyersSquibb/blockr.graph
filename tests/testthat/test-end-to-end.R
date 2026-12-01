@@ -103,7 +103,7 @@ test_that("the DAG keeps where a drag moves a block once the drag ends", {
   )
 })
 
-test_that("a block dropped on another stack's shape joins it in one step", {
+test_that("a block dropped on another stack's shape moves and joins no stack", {
 
   app <- local_example_app("stacks")
   wait_for_dag(app)
@@ -117,30 +117,12 @@ test_that("a block dropped on another stack's shape joins it in one step", {
   )
 
   wait_until(
-    function() "head" %in% app_stack_blocks(app, "joins"),
-    function() "head to join the stack Joins"
+    function() !identical(app_position(app, "head"), before),
+    function() "the DAG to keep the new position of head"
   )
 
-  expect_false(isTRUE(all.equal(app_position(app, "head"), before)))
-
-  # One undo takes back both the stack and the move.
-  click_at(
-    app,
-    center_of(
-      app,
-      paste0(
-        "[...document.querySelectorAll('button')]",
-        ".find(b => b.textContent.trim() === 'Undo')"
-      )
-    )
-  )
-
-  wait_until(
-    function() !"head" %in% app_stack_blocks(app, "joins"),
-    function() "the undo to take head out of the stack Joins"
-  )
-
-  expect_equal(app_position(app, "head"), before)
+  # The step that moves the block holds no change of a stack.
+  expect_identical(app_stack_blocks(app, "joins"), c("bod", "cw", "joined"))
 })
 
 test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
