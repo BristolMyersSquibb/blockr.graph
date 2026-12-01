@@ -9,9 +9,9 @@
 //   component alone (./moves.ts).
 // - As a drag ends, the DAG runs change_position of blockr.graph once, with
 //   every block and every stack without blocks that moved, so that a drag is
-//   one step. A block that the user drops on the box of another stack joins
-//   that stack through change_stack of blockr.core, in the same step, but on
-//   a locked board.
+//   one step.
+//   A drag changes no stack, so a block that the user drops on the box of
+//   another stack stays out of that stack (./moves.ts).
 // - A run of presses of the arrow keys becomes one step once the user pauses,
 //   or once the focus leaves the block.
 // - A drag from a result to an input, or from an input to a result, draws a
@@ -48,7 +48,7 @@
 //   corner rather than its centre, and snaps drags and the arrow keys itself
 //   (./moves.ts).
 
-import type { BlockId, BoardObject, CommandCall, LinkId, Notification } from "@blockr/core";
+import type { BoardObject, CommandCall, LinkId, Notification } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactElement } from "react";
@@ -65,7 +65,7 @@ import type { Drawing, GraphEdge, GraphNode } from "./elements.ts";
 import { blockNode, objectOf } from "./ids.ts";
 import { LinkView } from "./link.tsx";
 import { canvasDrop, linkDrop } from "./links.ts";
-import { centreOf, dragMoves, joins, keyMoves, movesBatch, NO_MOVES } from "./moves.ts";
+import { centreOf, dragMoves, keyMoves, movesBatch, NO_MOVES } from "./moves.ts";
 import { BlockNodeView, StackNodeView } from "./nodes.tsx";
 import { menuTarget, sameSelection, selectedIds, selectionAfter, shownBlock } from "./selection.ts";
 import type { SelectChange } from "./selection.ts";
@@ -215,13 +215,10 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
   );
 
   const endDrag = useCallback(() => {
-    const ended = drag.current;
+    if (drag.current === null) return;
     drag.current = null;
-    if (ended === null) return;
-    const now = movesRef.current;
-    const joined = locked ? new Map<BlockId, string>() : joins(ended.canvas, now, ended.from.keys());
-    void runMoves(movesBatch(current(), now, core, joined));
-  }, [core, current, locked, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
 
   // The selection's changes, which the DAG applies once React Flow has
   // reported every change of one gesture, those of the nodes and those of

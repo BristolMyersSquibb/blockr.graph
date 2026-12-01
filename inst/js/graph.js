@@ -2417,40 +2417,11 @@ function keyMoves(canvas, moved, layout) {
   }
   return changes;
 }
-function joins(start2, moves2, nodes) {
-  const held = stackOf(start2.board);
-  const boxes = [];
-  for (const stack2 of Object.keys(start2.board.stacks)) {
-    const box = shownBox(start2, stack2);
-    if (box !== void 0) boxes.push([stack2, box]);
-  }
-  const joined = /* @__PURE__ */ new Map();
-  for (const node of nodes) {
-    const object2 = objectOf(node);
-    if (object2 === void 0 || !("block" in object2)) continue;
-    const point = moves2.positions[object2.block];
-    if (point === void 0) continue;
-    const own = held.get(object2.block);
-    const holding = boxes.filter(([stack2, box]) => stack2 !== own && contains(box, point)).sort(([, a], [, b]) => a.w * a.h - b.w * b.h);
-    const [first] = holding;
-    if (first !== void 0) joined.set(object2.block, first[0]);
-  }
-  return joined;
-}
-function contains(box, point) {
-  return Math.abs(point.x - box.x) <= box.w / 2 && Math.abs(point.y - box.y) <= box.h / 2;
-}
-function movesBatch(canvas, moves2, core, joined = /* @__PURE__ */ new Map()) {
+function movesBatch(canvas, moves2, core) {
   const positions = movedOnly(canvas.positions, moves2.positions);
   const stacks = movedOnly(canvas.points, moves2.points);
-  const batch = [];
-  for (const [stack2, blocks] of joiningBlocks(canvas.board, joined)) {
-    batch.push({ id: core.id("blockr.core", "change_stack"), args: { id: stack2, blocks } });
-  }
-  if (Object.keys(positions).length > 0 || Object.keys(stacks).length > 0) {
-    batch.push({ id: core.id("blockr.graph", "change_position"), args: { positions, stacks } });
-  }
-  return batch;
+  if (Object.keys(positions).length === 0 && Object.keys(stacks).length === 0) return [];
+  return [{ id: core.id("blockr.graph", "change_position"), args: { positions, stacks } }];
 }
 function movedOnly(from, moved) {
   const out = {};
@@ -2459,15 +2430,6 @@ function movedOnly(from, moved) {
     if (was?.x !== point.x || was.y !== point.y) out[id] = { x: point.x, y: point.y };
   }
   return out;
-}
-function joiningBlocks(board, joined) {
-  const stacks = /* @__PURE__ */ new Map();
-  for (const block of Object.keys(board.blocks)) {
-    const stack2 = joined.get(block);
-    if (stack2 === void 0) continue;
-    stacks.set(stack2, [...stacks.get(stack2) ?? board.stacks[stack2]?.blocks ?? [], block]);
-  }
-  return stacks;
 }
 
 // srcts/ui/nodes.tsx
@@ -2801,13 +2763,10 @@ function Canvas({ hovered, spread, size, onRefusal }) {
     [current]
   );
   const endDrag = useCallback(() => {
-    const ended = drag.current;
+    if (drag.current === null) return;
     drag.current = null;
-    if (ended === null) return;
-    const now = movesRef.current;
-    const joined = locked ? /* @__PURE__ */ new Map() : joins(ended.canvas, now, ended.from.keys());
-    void runMoves(movesBatch(current(), now, core, joined));
-  }, [core, current, locked, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
   const selects = useRef2([]);
   const clicked = useRef2(null);
   const flushing = useRef2(false);
