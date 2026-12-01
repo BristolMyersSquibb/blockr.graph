@@ -88,26 +88,27 @@ describe("the canvas", () => {
     if (a === undefined || b === undefined || head === undefined) throw new Error("no box");
     expect(coveredBoxes(canvas, "s1")).toEqual([padded(a, STACK_PADDING), padded(b, STACK_PADDING), head.box]);
     // Under box, the padding around a and b reaches from -36 to 136 across
-    // and from -46 to 46 down, and the box of the head reaches 20 px above
+    // and from -46 to 46 down, and the box of the head reaches 30 px above
     // it.
     const boxed = { ...canvas, style: "box" } as const;
-    expect(coveredBoxes(boxed, "s1")).toEqual([{ x: 50, y: -10, w: 172, h: 112 }]);
-    expect(expandedBox(boxed, "s1")).toEqual({ x: 50, y: -10, w: 172, h: 112 });
+    expect(coveredBoxes(boxed, "s1")).toEqual([{ x: 50, y: -15, w: 172, h: 122 }]);
+    expect(expandedBox(boxed, "s1")).toEqual({ x: 50, y: -15, w: 172, h: 122 });
     expect(coveredBoxes(boxed, "s3")).toEqual([]);
   });
 
   test("puts the head of an expanded stack above its topmost block, of two as high the leftmost, within its padding", () => {
     // Blocks a and b are as high, so the head sits above a, the leftmost.
-    // Its row is centred on the top edge of the padding around a, 26 + 20 =
-    // 46 px above a's middle. It starts 10 px within that padding, and is as
-    // wide as the name and the button take: 8 px, 14 px for the name's two
-    // characters, 2 px and the button's 20 px.
+    // Its row sits on the top edge of the padding around a, 26 + 20 = 46 px
+    // above a's middle, so the row's middle lies 56 px above it. It starts
+    // 10 px within that padding, and is as wide as the name and the chevron
+    // take: 8 px, 14 px for the name's two characters, 2 px and the
+    // chevron's 20 px.
     const head = stackHead(canvas, "s1");
     expect(headWidth("s1")).toBe(44);
-    expect(head?.row).toEqual({ x: -36 + 10 + 22, y: -46, w: 44, h: 20 });
+    expect(head?.row).toEqual({ x: -36 + 10 + 22, y: -56, w: 44, h: 20 });
     expect(head?.box).toEqual(padded(head?.row ?? { x: 0, y: 0, w: 0, h: 0 }, 10));
-    // The stack's box holds the head, which reaches 20 px above the padding.
-    expect(expandedBox(canvas, "s1")).toMatchObject({ y: -10, h: 112 });
+    // The stack's box holds the head, which reaches 30 px above the padding.
+    expect(expandedBox(canvas, "s1")).toMatchObject({ y: -15, h: 122 });
     expect(stackHead(canvas, "s2")).toBeUndefined();
     expect(stackHead(canvas, "s3")).toBeUndefined();
   });
@@ -119,10 +120,10 @@ describe("the canvas", () => {
     const w = headWidth("s");
     // Under shape, the head starts 10 px within the padding around p, which
     // starts at 100 - 16 - 20 = 64. Under box, it starts 10 px within the
-    // box, which the padding around q starts at -36. Both rows lie on the top
-    // edge of the padding around p.
-    expect(stackHead(shaped, "s")?.row).toEqual({ x: 64 + 10 + w / 2, y: -46, w, h: 20 });
-    expect(stackHead({ ...shaped, style: "box" }, "s")?.row).toEqual({ x: -36 + 10 + w / 2, y: -46, w, h: 20 });
+    // box, which the padding around q starts at -36. Both rows sit on the top
+    // edge of the padding around p, 46 px above p's middle.
+    expect(stackHead(shaped, "s")?.row).toEqual({ x: 64 + 10 + w / 2, y: -56, w, h: 20 });
+    expect(stackHead({ ...shaped, style: "box" }, "s")?.row).toEqual({ x: -36 + 10 + w / 2, y: -56, w, h: 20 });
   });
 
   test("widens the head of an expanded stack with its name, up to a cap", () => {

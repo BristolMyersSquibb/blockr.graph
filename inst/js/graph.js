@@ -601,7 +601,7 @@ function headOf(style, blocks, name) {
   if (on === void 0) return void 0;
   const padding = padded(on, STACK_PADDING);
   const w = headWidth(name);
-  const row = { x: padding.x - padding.w / 2 + HEAD_INDENT + w / 2, y: padding.y - padding.h / 2, w, h: HEAD_HEIGHT };
+  const row = { x: padding.x - padding.w / 2 + HEAD_INDENT + w / 2, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
   return { row, box: padded(row, HEAD_MARGIN) };
 }
 function topmost(boxes) {
@@ -857,15 +857,30 @@ function project(bodies, targets, gap, style, smoothing = 1) {
   const escape = (group, fixed) => {
     const id = `${group}:${String(fixed)}`;
     if (escapes.has(id)) return escapes.get(id);
-    const pushed = (groups.get(group) ?? []).filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
+    const members2 = groups.get(group) ?? [];
+    const pushed = members2.filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
     const cost = (axis2) => {
       if (new Set(pushed.map((k) => before(axis2, k, fixed))).size > 1) return Infinity;
       return Math.max(0, ...pushed.map((k) => need(k, fixed, axis2) - Math.abs(at2(axis2, k) - at2(axis2, fixed))));
     };
     const [first] = pushed;
+    const runsInto = (axis2, by) => {
+      if (first === void 0 || !Number.isFinite(by)) return false;
+      const way = before(axis2, first, fixed) ? -by : by;
+      const clear = (a, b) => Math.max(apart(a, b).x, apart(a, b).y);
+      return members2.some((k) => {
+        const from = sat[k] ?? NONE;
+        const to = { ...from, [axis2]: from[axis2] + way };
+        return bodies.some(
+          (_, f) => f !== fixed && isFixed(f) && !pushes(f, k) && clear(to, sat[f] ?? NONE) < Math.min(gap, clear(from, sat[f] ?? NONE)) - SLACK
+        );
+      });
+    };
     const [x, y] = [cost("x"), cost("y")];
+    const [inX, inY] = [runsInto("x", x), runsInto("y", y)];
+    const [cx, cy] = inX === inY ? [x, y] : [inX ? Infinity : x, inY ? Infinity : y];
     const off = first === void 0 ? void 0 : apart(sat[first] ?? NONE, sat[fixed] ?? NONE);
-    const axis = off === void 0 ? void 0 : x !== y ? x < y ? "x" : "y" : off.x >= off.y ? "x" : "y";
+    const axis = off === void 0 ? void 0 : cx !== cy ? cx < cy ? "x" : "y" : off.x >= off.y ? "x" : "y";
     escapes.set(id, axis);
     return axis;
   };

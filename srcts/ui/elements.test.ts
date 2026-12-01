@@ -468,8 +468,8 @@ describe("a stack", () => {
     };
     // The padding around block p starts 200 - 16 - 20 = 164 px right of the
     // middle of q, whose padding starts the box at -36, and the head starts
-    // 10 px within it. The head's row is centred on the top edge of that
-    // padding, and its box, 10 px around the row, starts the box.
+    // 10 px within it. The head's row sits on the top edge of that padding,
+    // and its box, 10 px around the row, starts the box.
     expect(stackNode(drawn(boardOf(spec)).nodes, "s").data.head).toEqual({ x: 200 + 10, y: 10, width: headWidth("s") });
     // Under box, the head starts 10 px within the box, on the same line.
     const boxed = boardOf({ ...spec, state: { ...spec.state, layout: { ...defaultState.layout, stack_style: "box" } } });

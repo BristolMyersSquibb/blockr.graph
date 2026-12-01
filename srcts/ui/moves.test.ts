@@ -95,15 +95,16 @@ describe("a drag", () => {
   });
 
   test("joins a block that the user drops on the head of an expanded stack", () => {
-    // The head of s sits above block p, centred on the top edge of the
-    // padding around p, 46 px above p's middle.
+    // The head of s sits above block p, on the top edge of the padding
+    // around p, 46 px above p's middle, so the head's middle lies 56 px
+    // above it.
     const board = boardOf({
       blocks: { p: "P", x: "X" },
       stacks: { s: ["p"] },
       state: { positions: { p: { x: 0, y: 0 }, x: { x: 300, y: 0 } } },
     });
     const start = canvasOf(board, stateOf(board));
-    expect([...joins(start, { positions: { x: { x: -10, y: -46 } }, points: {} }, ["b:x"])]).toEqual([["x", "s"]]);
+    expect([...joins(start, { positions: { x: { x: -10, y: -56 } }, points: {} }, ["b:x"])]).toEqual([["x", "s"]]);
   });
 
   test("joins a block that the user drops anywhere in the box of an expanded stack under the stack style box", () => {

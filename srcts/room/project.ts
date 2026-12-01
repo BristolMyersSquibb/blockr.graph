@@ -24,7 +24,8 @@
 //   node keeps the gap from the stack's box instead, as it would from one
 //   node.
 //   Where a fixed node pushes several nodes of such a stack, the stack
-//   leaves it along one axis, the one along which it moves the least.
+//   leaves it along one axis, the one along which it moves the least, of
+//   those along which it runs into no other fixed node.
 // - The blocks of an expanded stack can move one by one instead. Under the
 //   stack style shape, the other nodes keep the gap from the padding around
 //   each of those blocks. Under box, no node comes into the box of such a
@@ -140,19 +141,39 @@ export function project(bodies: readonly Body[], targets: readonly Point[], gap:
   // nodes sat apart from the body. So the nodes of the stack never leave the
   // body along two axes, which the stack could not follow, as where the head
   // of a stack lies in the padding around a block of another.
+  // An axis along which that move would run the stack into another fixed
+  // body counts only where the other axis would too: where the move brings
+  // a node of the stack within the gap of a fixed body that does not push
+  // it, or closer to one where it lies within the gap already. The stack
+  // could not pass such a body, and would stop short of what it needs.
   const escapes = new Map<string, Axis | undefined>();
   const escape = (group: string, fixed: number): Axis | undefined => {
     const id = `${group}:${String(fixed)}`;
     if (escapes.has(id)) return escapes.get(id);
-    const pushed = (groups.get(group) ?? []).filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
+    const members = groups.get(group) ?? [];
+    const pushed = members.filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
     const cost = (axis: Axis) => {
       if (new Set(pushed.map((k) => before(axis, k, fixed))).size > 1) return Infinity;
       return Math.max(0, ...pushed.map((k) => need(k, fixed, axis) - Math.abs(at(axis, k) - at(axis, fixed))));
     };
     const [first] = pushed;
+    const runsInto = (axis: Axis, by: number): boolean => {
+      if (first === undefined || !Number.isFinite(by)) return false;
+      const way = before(axis, first, fixed) ? -by : by;
+      const clear = (a: Box, b: Box) => Math.max(apart(a, b).x, apart(a, b).y);
+      return members.some((k) => {
+        const from = sat[k] ?? NONE;
+        const to = { ...from, [axis]: from[axis] + way };
+        return bodies.some(
+          (_, f) => f !== fixed && isFixed(f) && !pushes(f, k) && clear(to, sat[f] ?? NONE) < Math.min(gap, clear(from, sat[f] ?? NONE)) - SLACK,
+        );
+      });
+    };
     const [x, y] = [cost("x"), cost("y")];
+    const [inX, inY] = [runsInto("x", x), runsInto("y", y)];
+    const [cx, cy] = inX === inY ? [x, y] : [inX ? Infinity : x, inY ? Infinity : y];
     const off = first === undefined ? undefined : apart(sat[first] ?? NONE, sat[fixed] ?? NONE);
-    const axis: Axis | undefined = off === undefined ? undefined : x !== y ? (x < y ? "x" : "y") : off.x >= off.y ? "x" : "y";
+    const axis: Axis | undefined = off === undefined ? undefined : cx !== cy ? (cx < cy ? "x" : "y") : off.x >= off.y ? "x" : "y";
     escapes.set(id, axis);
     return axis;
   };

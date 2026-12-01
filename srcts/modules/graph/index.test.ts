@@ -220,10 +220,10 @@ describe("the class as steps change the board", () => {
   test("gives a stack that a step empties a position where its box was", async () => {
     const { core } = await start(placed);
     await core.commands.run(core.id("blockr.core", "change_stack"), { id: "s1", blocks: [] });
-    // The stack's box held its head, which reaches 20 px above the padding
-    // around its blocks, so its middle lies 10 px above theirs.
+    // The stack's box held its head, which reaches 30 px above the padding
+    // around its blocks, so its middle lies 15 px above theirs.
     const entry = dag(core).stacks.s1;
-    expect(entry).toEqual({ x: 75, y: -10 });
+    expect(entry).toEqual({ x: 75, y: -15 });
   });
 });
 

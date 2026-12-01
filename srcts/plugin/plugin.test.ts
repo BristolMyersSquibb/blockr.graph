@@ -104,9 +104,9 @@ describe("the class's afterStep", () => {
     const state = { positions: { a: at(0, 0), b: at(400, 0) }, stacks: { s: { collapsed: 1, moved: none } } };
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
-    // The stack's box held its head above block a, which reaches 20 px above
-    // the padding around a, so its middle lies 10 px above a's.
-    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, -10) }]);
+    // The stack's box held its head above block a, which reaches 30 px above
+    // the padding around a, so its middle lies 15 px above a's.
+    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, -15) }]);
   });
 
   test("drops the position of a stack that holds a block", () => {
@@ -285,7 +285,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
     const after = stepped(board, before);
-    expect(stateOf(after).stacks.s).toEqual(at(50, -10));
+    expect(stateOf(after).stacks.s).toEqual(at(50, -15));
     const box = shownBox(canvasOf(after, stateOf(after)), "s");
     if (box === undefined) throw new Error("no box");
     for (const block of ["a", "b"]) {

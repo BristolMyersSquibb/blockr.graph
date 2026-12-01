@@ -61,10 +61,10 @@ describe("what a board action adds", () => {
       stacks: { s: ["a", "b"] },
       state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } }, layout: { ...defaultState.layout, stack_style: "box" } },
     });
-    // The stack's box reaches 66 px above its blocks' middles, with its head,
+    // The stack's box reaches 76 px above its blocks' middles, with its head,
     // and 46 px below them. So the block's node keeps the gap of 70 px from it
     // 142 px below its middle, which the grid rounds up to 150, nearer than
-    // the 162 px above it.
+    // the 172 px above it.
     expect(startAt(after, [{ blocks: { add: { n: held(after.blocks, "n") } } }], { x: 200, y: 0 }, { id })).toEqual([
       { id: CHANGE_POSITION, args: { positions: { n: { x: 200, y: 150 } } } },
     ]);

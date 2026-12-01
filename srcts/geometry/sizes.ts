@@ -62,11 +62,13 @@ export const STACK_HEIGHT = 44;
 //   7 px for a character, and it is capped at 160 px. The DAG draws a longer
 //   name cut at that width.
 // - The stack covers the row with 10 px around it.
-// - The row is centred on the top edge of a box of the stack's: under the
-//   stack style box, the box around its blocks with STACK_PADDING, and under
-//   shape, that padding around its topmost block (./canvas.ts). It starts
-//   10 px within that box, so that what the stack covers around the row
-//   starts where the box starts.
+// - The row sits on the top edge of a box of the stack's: under the stack
+//   style box, the box around its blocks with STACK_PADDING, and under
+//   shape, that padding around its topmost block (./canvas.ts). So the
+//   padding lies between the row and the topmost block, and a link that
+//   comes into that block from above shows its arrow there, 8 px long, with
+//   8 px of the link above it. The row starts 10 px within that box, so that
+//   what the stack covers around the row starts where the box starts.
 export const HEAD_HEIGHT = 20;
 const HEAD_START = 8;
 const HEAD_GAP = 2;

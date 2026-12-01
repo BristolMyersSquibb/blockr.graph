@@ -20,9 +20,9 @@
 // dagre gives the cluster and keeps one gap from the nodes and the boxes
 // beside it, so the spacing needs no tuning around a padding that dagre does
 // not know.
-// The head of each expanded stack lies on the top edge of the padding,
+// The head of each expanded stack sits on the top edge of the padding,
 // around its topmost block under the stack style shape and around all its
-// blocks under box, and reaches above that padding, where dagre leaves less
+// blocks under box, and so lies above that padding, where dagre leaves less
 // room than the gap, since it knows nothing of the head. So once dagre has
 // laid the board out, the DAG makes room around each expanded stack in turn,
 // in the order that the board holds them (../room).

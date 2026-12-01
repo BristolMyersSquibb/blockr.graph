@@ -47,11 +47,11 @@ describe("what lands near a point", () => {
 
   test("keeps the gap from the head of a stack that does not hold it", () => {
     // Landing 130 px above the middle of block a, the node keeps the gap
-    // from a. The box of the head of s reaches 66 px above a's middle, so
-    // the node moves up to 66 + 70 + 26 = 162 px above it, an offset of 32
-    // px, which the grid rounds up to 40.
+    // from a. The box of the head of s reaches 76 px above a's middle, so
+    // the node moves up to 76 + 70 + 26 = 172 px above it, an offset of 42
+    // px, which the grid rounds up to 50.
     const stacked: BoardSpec = { blocks: { a: "A" }, stacks: { s: ["a"] }, state: { positions: { a: { x: 0, y: 0 } } } };
-    expect(landing(stacked, { x: -10, y: -130 })).toEqual({ x: 0, y: -40 });
+    expect(landing(stacked, { x: -10, y: -130 })).toEqual({ x: 0, y: -50 });
     expect(landing({ ...stacked, stacks: {} }, { x: -10, y: -130 })).toEqual({ x: 0, y: 0 });
   });
 
@@ -62,9 +62,9 @@ describe("what lands near a point", () => {
       state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } }, layout: { ...defaultState.layout, stack_style: "box" } },
     };
     // The stack's box spans its blocks with 20 px around them, and its head
-    // above them, from 66 px above their middles to 46 px below. So the node
+    // above them, from 76 px above their middles to 46 px below. So the node
     // clears it 46 + 26 + 70 = 142 px below its middle, which the grid rounds
-    // up to 150, nearer than the 162 px above it.
+    // up to 150, nearer than the 172 px above it.
     expect(landing(stacked, { x: 200, y: 0 })).toEqual({ x: 0, y: 150 });
   });
 

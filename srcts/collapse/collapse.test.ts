@@ -105,7 +105,9 @@ const crossing = (c: number) =>
   });
 
 test("moves another stack whose block lies in the padding around a block of a stack that expands out of it, as one", () => {
-  // Block c lies 14 px into the padding below block a.
+  // Block c lies 14 px into the padding below block a, and the head of the
+  // stack t above c lies in that padding too. So t leaves a downwards: to
+  // the right, block d of t would run into block b, which stays where it is.
   const board = crossing(60);
   const open = withState(board, folded(stateOf(board), expand(board, stateOf(board), "s")));
   const canvas = canvasOf(open, stateOf(open));
@@ -117,7 +119,7 @@ test("moves another stack whose block lies in the padding around a block of a st
 test("leaves another stack that lies in the box of a stack that expands, but in the padding around none of its blocks, where it is", () => {
   // The head of the stack t, above block c, sits 8 px below the padding
   // around block a.
-  const board = crossing(120);
+  const board = crossing(130);
   const open = withState(board, folded(stateOf(board), expand(board, stateOf(board), "s")));
   expect(stateOf(open).positions).toEqual(stateOf(board).positions);
 });
