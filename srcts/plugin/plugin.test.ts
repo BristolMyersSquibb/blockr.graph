@@ -165,10 +165,10 @@ describe("making room around the stacks that a step grows or forms", () => {
 
   test("makes room around a stack whose head moves over a block, where the step switches the stack style from box to shape", () => {
     // Block p of the stack s sits above block q and to its right. Under box,
-    // the head starts at the box's top left corner, and its box ends 140 px
-    // right of q's middle, 144 px short of block x. Under shape, the head
-    // starts above p instead, and its box ends 240 px right of q's middle,
-    // within the gap of x.
+    // the head sits at the box's top right corner, and its box ends where the
+    // padding around p does, 136 px right of q's middle, 148 px short of
+    // block x. Under shape, the head starts above p instead, and its long
+    // name takes its box to 240 px right of q's middle, within the gap of x.
     const spec: BoardSpec = {
       blocks: { p: "P", q: "Q", x: "X" },
       stacks: { s: ["p", "q"] },

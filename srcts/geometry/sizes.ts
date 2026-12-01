@@ -67,8 +67,10 @@ export const STACK_HEIGHT = 44;
 //   shape, that padding around its topmost block (./canvas.ts). So the
 //   padding lies between the row and the topmost block, and a link that
 //   comes into that block from above shows its arrow there, 8 px long, with
-//   8 px of the link above it. The row starts 10 px within that box, so that
-//   what the stack covers around the row starts where the box starts.
+//   8 px of the link above it. Under box, the row ends 10 px within that
+//   box's right edge, and under shape, it starts 10 px within its left
+//   edge, so that what the stack covers around the row ends or starts where
+//   the box does.
 export const HEAD_HEIGHT = 20;
 const HEAD_START = 8;
 const HEAD_GAP = 2;

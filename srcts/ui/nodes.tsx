@@ -27,7 +27,8 @@
 //   them, so that each one is easy to hit (./graph.tsx).
 // - A stack draws in the colour that core keeps on it, or in the colour of
 //   borders where it has none, a default of the DAG's own. An expanded stack
-//   draws its head where the stack style places it (./elements.ts): its
+//   draws its head where the stack style places it (./elements.ts), at the
+//   top right corner of its box or above the topmost block in its shape: its
 //   name, and right after it a chevron, on a pill of frosted glass. The
 //   whole head is the button that collapses the stack, so that a press
 //   anywhere on it collapses the stack, and no drag or pan starts on it.
@@ -216,7 +217,15 @@ function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
               <Button
                 variant="quiet"
                 className="blockr-graph-stack-head nodrag nopan"
-                style={{ left: data.head.x, top: data.head.y, maxWidth: data.head.width, "--blockr-graph-stack-color": color } as CSSProperties}
+                data-end={data.head.end}
+                style={
+                  {
+                    left: data.head.end === "right" ? data.head.x + data.head.width : data.head.x,
+                    top: data.head.y,
+                    maxWidth: data.head.width,
+                    "--blockr-graph-stack-color": color,
+                  } as CSSProperties
+                }
                 aria-label={`Collapse ${data.name}`}
                 onPress={(event) => {
                   toggle(event.target);

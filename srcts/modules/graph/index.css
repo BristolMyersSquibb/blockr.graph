@@ -293,7 +293,9 @@
  * places it (../../ui/elements.ts): its name, and right after it a chevron,
  * in the colour of the text around them. The whole head is the button that
  * collapses the stack. It is as wide as the name and the chevron, but no
- * wider than the DAG makes room for, which cuts a longer name. It lies in
+ * wider than the row that the DAG makes room for, which cuts a longer name.
+ * It keeps to the end of that row that the DAG gives: the right end in a
+ * box, and the left end in a shape. It lies in
  * React Flow's viewport portal, above the nodes and the links, even those
  * that a selection raises, on a pill of frosted glass: a veil of half card
  * over what lies under it, blurred, so that a link under the head shows
@@ -364,6 +366,10 @@
   background: color-mix(in oklab, var(--bk-color-card) 50%, transparent);
   backdrop-filter: blur(1.5px);
   pointer-events: auto;
+}
+
+.blockr-graph .blockr-graph-stack-head[data-end="right"] {
+  transform: translateX(-100%);
 }
 
 .blockr-graph .blockr-graph-stack-head:hover {

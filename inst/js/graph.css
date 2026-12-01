@@ -265,6 +265,9 @@
   backdrop-filter: blur(1.5px);
   pointer-events: auto;
 }
+.blockr-graph .blockr-graph-stack-head[data-end=right] {
+  transform: translateX(-100%);
+}
 .blockr-graph .blockr-graph-stack-head:hover {
   color: inherit;
   background: color-mix(in oklab, color-mix(in oklab, var(--blockr-graph-stack-color) 14%, var(--bk-color-card)) 50%, transparent);

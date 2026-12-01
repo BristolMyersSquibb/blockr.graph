@@ -10,8 +10,8 @@
 //   stack, which the stack covers.
 // - How the DAG draws an expanded stack depends on the layout's stack_style.
 //   Under box, it draws the stack's box, which fits its blocks with
-//   STACK_PADDING around them and its head, which sits at the box's top left
-//   corner. Under shape, it draws a shape that holds each of the stack's
+//   STACK_PADDING around them and its head, which sits at the box's top
+//   right corner. Under shape, it draws a shape that holds each of the stack's
 //   blocks with STACK_PADDING around it, and its head, which sits above its
 //   topmost block (../shape). The stack's box then fits the shape.
 // - Placing and making room keep the nodes that the stack does not hold out
@@ -103,8 +103,10 @@ export function expandedBox(canvas: Canvas, stack: StackId): Box | undefined {
 // - Its `row` is where the DAG draws the head. It sits on the top edge of
 //   the box that the head sits on: under the stack style box, the box around
 //   the blocks with STACK_PADDING, and under shape, that padding around the
-//   topmost block, of two as high the leftmost. It starts HEAD_INDENT within
-//   that box, and is as wide as the name and the chevron take.
+//   topmost block, of two as high the leftmost. Under box, it ends
+//   HEAD_INDENT within that box's right edge, and under shape, it starts
+//   HEAD_INDENT within that box's left edge. It is as wide as the name and
+//   the chevron take.
 // - Its `box` is what the head adds to what the stack covers: the row with
 //   HEAD_MARGIN around it, which the stack's box or shape holds.
 export interface Head {
@@ -117,7 +119,8 @@ export function headOf(style: Layout["stack_style"], blocks: readonly Box[], nam
   if (on === undefined) return undefined;
   const padding = padded(on, STACK_PADDING);
   const w = headWidth(name);
-  const row = { x: padding.x - padding.w / 2 + HEAD_INDENT + w / 2, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
+  const x = style === "box" ? padding.x + padding.w / 2 - HEAD_INDENT - w / 2 : padding.x - padding.w / 2 + HEAD_INDENT + w / 2;
+  const row = { x, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
   return { row, box: padded(row, HEAD_MARGIN) };
 }
 

@@ -601,7 +601,8 @@ function headOf(style, blocks, name) {
   if (on === void 0) return void 0;
   const padding = padded(on, STACK_PADDING);
   const w = headWidth(name);
-  const row = { x: padding.x - padding.w / 2 + HEAD_INDENT + w / 2, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
+  const x = style === "box" ? padding.x + padding.w / 2 - HEAD_INDENT - w / 2 : padding.x - padding.w / 2 + HEAD_INDENT + w / 2;
+  const row = { x, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
   return { row, box: padded(row, HEAD_MARGIN) };
 }
 function topmost(boxes) {
@@ -2429,7 +2430,7 @@ function elementsOf(drawing) {
         shows,
         handles,
         shape: shape === void 0 ? "" : shapePath(shape, corner),
-        head: head === void 0 ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w },
+        head: head === void 0 ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w, end: canvas.style === "box" ? "right" : "left" },
         style: canvas.style
       }
     });
@@ -2957,7 +2958,13 @@ function DrawnStack({ data, selected }) {
           {
             variant: "quiet",
             className: "blockr-graph-stack-head nodrag nopan",
-            style: { left: data.head.x, top: data.head.y, maxWidth: data.head.width, "--blockr-graph-stack-color": color },
+            "data-end": data.head.end,
+            style: {
+              left: data.head.end === "right" ? data.head.x + data.head.width : data.head.x,
+              top: data.head.y,
+              maxWidth: data.head.width,
+              "--blockr-graph-stack-color": color
+            },
             "aria-label": `Collapse ${data.name}`,
             onPress: (event) => {
               toggle(event.target);

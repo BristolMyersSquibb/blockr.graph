@@ -449,19 +449,22 @@ describe("a stack", () => {
     // 36 px left of a's middle and 46 px above it. The head starts 10 px
     // within that padding, sits on its top edge, 20 px tall, and is as wide
     // as the name and the chevron take.
-    expect(s1.data.head).toEqual({ x: -26, y: -66, width: headWidth("s1") });
+    expect(s1.data.head).toEqual({ x: -26, y: -66, width: headWidth("s1"), end: "left" });
     expect(s1.data.style).toBe("shape");
     expect(s1.style).toEqual({ pointerEvents: "none" });
   });
 
-  test("that the DAG shows expanded under the stack style box draws no shape, and takes the pointer on all its box", () => {
+  test("that the DAG shows expanded under the stack style box draws no shape, and takes the pointer on all its box, with its head at its top right corner", () => {
     const board = stacked({ layout: { ...defaultState.layout, stack_style: "box" } });
     const s1 = stackNode(drawn(board).nodes, "s1");
-    expect(s1.data).toMatchObject({ shows: "expanded", shape: "", head: { x: -26, y: -66, width: headWidth("s1") }, style: "box" });
+    // The box around blocks a and b ends 36 px right of their middles, and
+    // the head ends 10 px within it.
+    const width = headWidth("s1");
+    expect(s1.data).toMatchObject({ shows: "expanded", shape: "", head: { x: 26 - width, y: -66, width, end: "right" }, style: "box" });
     expect(s1.style).toBeUndefined();
   });
 
-  test("puts its head above its topmost block under the stack style shape, and at the top left corner of its box under box", () => {
+  test("puts its head above its topmost block under the stack style shape, and at the top right corner of its box under box", () => {
     const spec = {
       blocks: { p: "P", q: "Q" },
       stacks: { s: ["q", "p"] },
@@ -470,11 +473,11 @@ describe("a stack", () => {
     // The padding around block p starts 200 - 16 - 20 = 164 px right of the
     // middle of q, and the head starts 10 px within it. The head sits on the
     // top edge of that padding, 46 px above p's middle, 20 px tall.
-    expect(stackNode(drawn(boardOf(spec)).nodes, "s").data.head).toEqual({ x: 174, y: -66, width: headWidth("s") });
-    // Under box, the head starts 10 px within the box, which the padding
-    // around q starts at -36, on the same line.
+    expect(stackNode(drawn(boardOf(spec)).nodes, "s").data.head).toEqual({ x: 174, y: -66, width: headWidth("s"), end: "left" });
+    // Under box, the head ends 10 px within the box, which the padding around
+    // p ends 236 px right of q's middle, on the same line.
     const boxed = boardOf({ ...spec, state: { ...spec.state, layout: { ...defaultState.layout, stack_style: "box" } } });
-    expect(stackNode(drawn(boxed).nodes, "s").data.head).toEqual({ x: -26, y: -66, width: headWidth("s") });
+    expect(stackNode(drawn(boxed).nodes, "s").data.head).toEqual({ x: 226 - headWidth("s"), y: -66, width: headWidth("s"), end: "right" });
   });
 
 

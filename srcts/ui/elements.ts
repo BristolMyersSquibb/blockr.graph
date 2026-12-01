@@ -137,10 +137,13 @@ export interface StackData extends Record<string, unknown> {
   // The SVG path of the shape of an expanded stack, from the top left corner
   // of its box, or "" for a stack that shows no shape.
   readonly shape: string;
-  // Where the top left corner of the head of an expanded stack sits on the
-  // canvas, and how wide the head is at most, or null for a stack that shows
-  // no head.
-  readonly head: { readonly x: number; readonly y: number; readonly width: number } | null;
+  // Where the row of the head of an expanded stack starts on the canvas, at
+  // its top left corner, how wide the row is, and to which end of the row the
+  // head keeps, or null for a stack that shows no head. The head is as wide
+  // as its name and its chevron, which the row's width estimates, and keeps
+  // to the end of the row that the stack style gives: the right end under
+  // box, at the box's top right corner, and the left end under shape.
+  readonly head: { readonly x: number; readonly y: number; readonly width: number; readonly end: "left" | "right" } | null;
   // How the DAG draws the stack where it shows expanded, as the layout's
   // stack style has it.
   readonly style: Layout["stack_style"];
@@ -260,7 +263,7 @@ export function elementsOf(drawing: Drawing): Elements {
         shows,
         handles,
         shape: shape === undefined ? "" : shapePath(shape, corner),
-        head: head === undefined ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w },
+        head: head === undefined ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w, end: canvas.style === "box" ? "right" : "left" },
         style: canvas.style,
       },
     });

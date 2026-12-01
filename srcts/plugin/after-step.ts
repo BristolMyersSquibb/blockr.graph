@@ -18,7 +18,7 @@
 //    A step that switches the stack style makes room around every expanded
 //    stack in the same way, since what a stack covers changes: its box
 //    covers more than the padding around its blocks, and its head sits at
-//    the box's top left corner under box, but above its topmost block under
+//    the box's top right corner under box, but above its topmost block under
 //    shape. It makes room around one stack at a time, in the order that the
 //    board holds them, so that a stack that lies in the box of another moves
 //    out of it.

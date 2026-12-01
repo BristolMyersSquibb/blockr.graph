@@ -113,17 +113,17 @@ describe("the canvas", () => {
     expect(stackHead(canvas, "s3")).toBeUndefined();
   });
 
-  test("puts the head of an expanded stack at the top left corner of its box under the stack style box, and above its topmost block under shape", () => {
+  test("puts the head of an expanded stack at the top right corner of its box under the stack style box, and above its topmost block under shape", () => {
     // Block p sits above block q and to its right.
     const spec = { blocks: { p: "P", q: "Q" }, stacks: { s: ["p", "q"] }, state: { positions: { p: { x: 100, y: 0 }, q: { x: 0, y: 150 } } } };
     const shaped = canvasOf(boardOf(spec), stateOf(boardOf(spec)));
     const w = headWidth("s");
     // Under shape, the head starts 10 px within the padding around p, which
-    // starts at 100 - 16 - 20 = 64. Under box, it starts 10 px within the
-    // box, which the padding around q starts at -36. Both rows sit on the top
-    // edge of the padding around p, 46 px above p's middle.
+    // starts at 100 - 16 - 20 = 64. Under box, it ends 10 px within the box,
+    // which the padding around p ends at 136. Both rows sit on the top edge
+    // of the padding around p, 46 px above p's middle.
     expect(stackHead(shaped, "s")?.row).toEqual({ x: 64 + 10 + w / 2, y: -56, w, h: 20 });
-    expect(stackHead({ ...shaped, style: "box" }, "s")?.row).toEqual({ x: -36 + 10 + w / 2, y: -56, w, h: 20 });
+    expect(stackHead({ ...shaped, style: "box" }, "s")?.row).toEqual({ x: 136 - 10 - w / 2, y: -56, w, h: 20 });
   });
 
   test("widens the head of an expanded stack with its name, up to a cap", () => {
