@@ -28,14 +28,20 @@
 // - A stack draws in the colour that core keeps on it, or in the colour of
 //   borders where it has none, a default of the DAG's own. An expanded stack
 //   draws its head where the stack style places it (./elements.ts): its
-//   name, and right after it a chevron. The whole head is the button that
-//   collapses the stack, so that a press anywhere on it collapses the stack,
-//   and no drag starts on it. While the pointer is over the head, the head
-//   draws as a pill. How the rest of an expanded stack draws depends on the
-//   layout's stack style:
+//   name, and right after it a chevron, on a pill of frosted glass. The
+//   whole head is the button that collapses the stack, so that a press
+//   anywhere on it collapses the stack, and no drag or pan starts on it.
+//   While the pointer is over the head, the pill takes a ring and a tint of
+//   the stack's colour.
+//   React Flow draws a link that ends at a block of a stack above the
+//   stack's node, so the node draws its head in React Flow's viewport
+//   portal, a layer above the nodes and the links, with the canvas's
+//   coordinates. So the head takes a press wherever a link crosses it, and
+//   the link shows blurred through the pill. How the rest of an expanded
+//   stack draws depends on the layout's stack style:
 //   - Under shape, it draws its shape around its blocks and its head
-//     (../shape). Only the shape and the head take the pointer, so that a
-//     press beside the shape lands on what lies under it.
+//     (../shape). Only the shape takes the pointer, so that a press beside
+//     the shape lands on what lies under it.
 //   - Under box, it draws its box around its blocks and its head, and all of
 //     the box takes the pointer.
 //   A collapsed stack holds its name inside its small box, with the number of
@@ -52,7 +58,7 @@ import { useNotified, useStatus } from "@blockr/core/react";
 import { Button } from "@blockr/ui";
 import { memo } from "react";
 import type { CSSProperties, MouseEvent, ReactElement } from "react";
-import { Handle } from "../flow/index.ts";
+import { Handle, ViewportPortal } from "../flow/index.ts";
 import type { NodeProps } from "../flow/index.ts";
 import { useGraph } from "./context.ts";
 import { HANDLE, positionOf } from "./elements.ts";
@@ -206,20 +212,22 @@ function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
             </svg>
           )}
           {data.head === null ? null : (
-            <Button
-              variant="quiet"
-              className="blockr-graph-stack-head nodrag"
-              style={{ left: data.head.x, top: data.head.y, maxWidth: data.head.width }}
-              aria-label={`Collapse ${data.name}`}
-              onPress={(event) => {
-                toggle(event.target);
-              }}
-            >
-              <span className="blockr-graph-stack-name">{data.name}</span>
-              <span className="blockr-graph-stack-chevron">
-                <Chevron collapsed={false} />
-              </span>
-            </Button>
+            <ViewportPortal>
+              <Button
+                variant="quiet"
+                className="blockr-graph-stack-head nodrag nopan"
+                style={{ left: data.head.x, top: data.head.y, maxWidth: data.head.width, "--blockr-graph-stack-color": color } as CSSProperties}
+                aria-label={`Collapse ${data.name}`}
+                onPress={(event) => {
+                  toggle(event.target);
+                }}
+              >
+                <span className="blockr-graph-stack-name">{data.name}</span>
+                <span className="blockr-graph-stack-chevron">
+                  <Chevron collapsed={false} />
+                </span>
+              </Button>
+            </ViewportPortal>
           )}
         </>
       ) : (

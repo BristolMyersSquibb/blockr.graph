@@ -149,8 +149,8 @@ test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
   wait_for_dag(app)
 
   joins <- paste0(
-    "[...document.querySelectorAll('.blockr-graph-stack')]",
-    ".find(s => s.textContent.includes('Joins'))"
+    "document.querySelector(",
+    "'.react-flow__node[data-id=\"s:joins\"] .blockr-graph-stack')"
   )
   style <- function() app$get_js(paste0(joins, ".dataset.style"))
   expect_identical(style(), "shape")

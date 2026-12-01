@@ -293,9 +293,12 @@
  * places it (../../ui/elements.ts): its name, and right after it a chevron,
  * in the colour of the text around them. The whole head is the button that
  * collapses the stack. It is as wide as the name and the chevron, but no
- * wider than the DAG makes room for, which cuts a longer name. While the
- * pointer is over the head, it draws as a pill, in a tint of the stack's
- * colour with a ring in that colour.
+ * wider than the DAG makes room for, which cuts a longer name. It lies in
+ * React Flow's viewport portal, above the nodes and the links, even those
+ * that a selection raises, on a pill of frosted glass: a veil of half card
+ * over what lies under it, blurred, so that a link under the head shows
+ * through it, faint. While the pointer is over the head, the pill takes a tint of
+ * the stack's colour and a ring in that colour.
  * Under shape, the node of an expanded stack takes no pointer, so that a
  * press beside its shape lands on what lies under it, while the shape and
  * the head take it.
@@ -347,6 +350,7 @@
 
 .blockr-graph .blockr-graph-stack-head {
   position: absolute;
+  z-index: 1002;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -357,12 +361,14 @@
   padding: 0 0 0 8px;
   border-radius: 10px;
   color: inherit;
+  background: color-mix(in oklab, var(--bk-color-card) 50%, transparent);
+  backdrop-filter: blur(1.5px);
   pointer-events: auto;
 }
 
 .blockr-graph .blockr-graph-stack-head:hover {
   color: inherit;
-  background: color-mix(in oklab, var(--blockr-graph-stack-color) 14%, var(--bk-color-card));
+  background: color-mix(in oklab, color-mix(in oklab, var(--blockr-graph-stack-color) 14%, var(--bk-color-card)) 50%, transparent);
   box-shadow: inset 0 0 0 1px var(--blockr-graph-stack-color);
 }
 
@@ -418,16 +424,6 @@
   width: 20px;
   height: 20px;
   padding: 0;
-}
-
-/*
- * The SVG that holds the clip path of the links, which draws nothing
- * (../../ui/canvas.tsx).
- */
-.blockr-graph-clip {
-  position: absolute;
-  width: 0;
-  height: 0;
 }
 
 .blockr-graph svg[data-collapsed] {

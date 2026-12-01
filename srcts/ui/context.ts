@@ -1,7 +1,7 @@
 // What the components that draw the DAG share: CoreApi, the id of the
-// plugin's class, what a handle tells the canvas, how the DAG opens core's
-// menus of board actions and triggers board actions, and the id of the clip
-// path of the links, through a React context of the DAG's own root.
+// plugin's class, what a handle tells the canvas, and how the DAG opens core's
+// menus of board actions and triggers board actions, through a React context
+// of the DAG's own root.
 
 import type { CoreApi, LinkId, PluginClassId } from "@blockr/core";
 import { createContext, useContext } from "react";
@@ -33,10 +33,6 @@ export interface Graph {
   // Opens core's menus of board actions and triggers board actions
   // (./actions.ts).
   readonly actions: GraphActions;
-  // The id of the clip path that leaves the rows of the stacks' heads out of
-  // every link, which the canvas draws (./canvas.tsx). It is the root's own,
-  // so that two DAGs on one page each clip their own links.
-  readonly clip: string;
 }
 
 export const GraphContext = createContext<Graph | null>(null);

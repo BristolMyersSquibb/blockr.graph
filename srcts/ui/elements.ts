@@ -9,20 +9,17 @@
 // - A stack is a group node behind its blocks: its box fits its blocks and
 //   its head, and each of its blocks gives React Flow its position relative
 //   to the box's top left corner, as React Flow takes the position of a node
-//   with a parentId. The node draws the stack's head where the stack style
-//   places it (../geometry): the stack's name with a chevron right after it,
-//   which is the button that collapses the stack. Under the stack style
-//   shape, the node draws
-//   the stack's shape within the box (../shape), which alone takes the
-//   pointer, with the head. Under box, it draws the box. A collapsed stack,
-//   and a stack that holds no block, is a node of the box that holds its
-//   name and the number of its blocks, and the blocks of a collapsed stack
-//   get no node.
-// - The rows of the heads come with the nodes and the edges. React Flow
-//   draws a link that ends at a block of a stack above the stack's node, so
-//   the link would cover the stack's head and take the pointer from it. So
-//   every link leaves out the rows of the heads, where it draws nothing and
-//   takes no pointer (./link.tsx).
+//   with a parentId. Under the stack style shape, the node draws the stack's
+//   shape within the box (../shape), which alone takes the pointer. Under
+//   box, it draws the box. A collapsed stack, and a stack that holds no
+//   block, is a node of the box that holds its name and the number of its
+//   blocks, and the blocks of a collapsed stack get no node.
+// - An expanded stack's node gives where its head sits on the canvas, as the
+//   stack style places it (../geometry): the stack's name with a chevron
+//   right after it, which is the button that collapses the stack. React
+//   Flow draws a link that ends at a block of a stack above the stack's
+//   node, so the node draws the head in a layer above the links instead
+//   (./nodes.tsx).
 // - A link is an edge from the result of the block that it comes from into
 //   the handle of the input that it feeds, or into its own handle on a
 //   variadic block. A link between a block of a collapsed stack and a block
@@ -140,8 +137,9 @@ export interface StackData extends Record<string, unknown> {
   // The SVG path of the shape of an expanded stack, from the top left corner
   // of its box, or "" for a stack that shows no shape.
   readonly shape: string;
-  // Where the head of an expanded stack sits, from the top left corner of its
-  // box, and how wide it is at most, or null for a stack that shows no head.
+  // Where the top left corner of the head of an expanded stack sits on the
+  // canvas, and how wide the head is at most, or null for a stack that shows
+  // no head.
   readonly head: { readonly x: number; readonly y: number; readonly width: number } | null;
   // How the DAG draws the stack where it shows expanded, as the layout's
   // stack style has it.
@@ -163,9 +161,6 @@ export type GraphEdge = Edge<LinkData, "link">;
 export interface Elements {
   readonly nodes: GraphNode[];
   readonly edges: GraphEdge[];
-  // The rows of the heads of the expanded stacks, on the canvas, which every
-  // link leaves out.
-  readonly heads: Box[];
 }
 
 export interface Drawing {
@@ -238,7 +233,6 @@ export function elementsOf(drawing: Drawing): Elements {
   // reaches a block. React Flow 13 draws a stack's box behind its blocks in
   // any order.
   const stackNodes: GraphNode[] = [];
-  const heads: Box[] = [];
   for (const [id, stack] of Object.entries(board.stacks)) {
     const box = boxes.get(id);
     if (box === undefined) continue;
@@ -247,7 +241,6 @@ export function elementsOf(drawing: Drawing): Elements {
     const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
     const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : undefined;
     const head = shows === "expanded" ? stackHead(canvas, id)?.row : undefined;
-    if (head !== undefined) heads.push(head);
     stackNodes.push({
       id: stackNode(id),
       type: "stack",
@@ -267,7 +260,7 @@ export function elementsOf(drawing: Drawing): Elements {
         shows,
         handles,
         shape: shape === undefined ? "" : shapePath(shape, corner),
-        head: head === undefined ? null : { x: head.x - head.w / 2 - corner.x, y: head.y - head.h / 2 - corner.y, width: head.w },
+        head: head === undefined ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w },
         style: canvas.style,
       },
     });
@@ -315,7 +308,7 @@ export function elementsOf(drawing: Drawing): Elements {
     };
   });
 
-  return { nodes, edges, heads };
+  return { nodes, edges };
 }
 
 // The box with its width and its height rounded up to whole pixels, around

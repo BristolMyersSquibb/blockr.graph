@@ -150,12 +150,15 @@ describe("the DAG's canvas", () => {
     expect(a.querySelector(".blockr-graph-dot")?.getAttribute("data-status")).toMatch(/^(ready|unevaluated|stale|waiting|invalid|failed)$/);
   });
 
-  test("draws a stack in a default colour of its own where core keeps none on it, with its name", async () => {
+  test("draws a stack in a default colour of its own where core keeps none on it, with its name in its head above the links", async () => {
     const { el } = await mounted();
     const s1 = nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack");
     expect(s1?.dataset.shows).toBe("expanded");
     expect(s1?.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
-    expect(s1?.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
+    const head = button(el, "Collapse Input");
+    expect(head.closest(".react-flow__viewport-portal")).not.toBeNull();
+    expect(head.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
+    expect(head.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
   });
 
   test("draws no node for a block until the class's start gives it a position", async () => {

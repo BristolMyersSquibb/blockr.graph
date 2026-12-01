@@ -2121,7 +2121,7 @@ import { createRoot } from "react-dom/client";
 
 // srcts/ui/graph.tsx
 import { useBoard as useBoard4 } from "@blockr/core/react";
-import { useCallback as useCallback4, useEffect as useEffect5, useId, useLayoutEffect as useLayoutEffect2, useMemo as useMemo5, useRef as useRef6, useState as useState4 } from "react";
+import { useCallback as useCallback4, useEffect as useEffect5, useLayoutEffect as useLayoutEffect2, useMemo as useMemo5, useRef as useRef6, useState as useState4 } from "react";
 
 // srcts/flow/index.ts
 import {
@@ -2132,8 +2132,9 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  useReactFlow
-} from "./xyflow-82a19db7.js";
+  useReactFlow,
+  ViewportPortal
+} from "./xyflow-620d14df.js";
 
 // srcts/ui/actions.ts
 import { useEffect, useMemo, useRef } from "react";
@@ -2401,7 +2402,6 @@ function elementsOf(drawing) {
   }
   const byId = new Map(links.map((link) => [link.id, link]));
   const stackNodes = [];
-  const heads = [];
   for (const [id, stack2] of Object.entries(board.stacks)) {
     const box = boxes.get(id);
     if (box === void 0) continue;
@@ -2410,7 +2410,6 @@ function elementsOf(drawing) {
     const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
     const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : void 0;
     const head = shows === "expanded" ? stackHead(canvas, id)?.row : void 0;
-    if (head !== void 0) heads.push(head);
     stackNodes.push({
       id: stackNode2(id),
       type: "stack",
@@ -2430,7 +2429,7 @@ function elementsOf(drawing) {
         shows,
         handles,
         shape: shape === void 0 ? "" : shapePath(shape, corner),
-        head: head === void 0 ? null : { x: head.x - head.w / 2 - corner.x, y: head.y - head.h / 2 - corner.y, width: head.w },
+        head: head === void 0 ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w },
         style: canvas.style
       }
     });
@@ -2474,7 +2473,7 @@ function elementsOf(drawing) {
       data: { link: link.id, label: input === "" ? placeLabel(board, link.id) : input }
     };
   });
-  return { nodes, edges, heads };
+  return { nodes, edges };
 }
 function whole(box) {
   return { ...box, w: Math.ceil(box.w), h: Math.ceil(box.h) };
@@ -2624,15 +2623,7 @@ function positionOf(side) {
 
 // srcts/ui/link.tsx
 import { memo } from "react";
-import { jsx, jsxs } from "react/jsx-runtime";
-var REGION = 1e7;
-function keptRegion(heads) {
-  const rect = (x0, y0, x1, y1) => `M${String(x0)},${String(y0)} H${String(x1)} V${String(y1)} H${String(x0)} Z`;
-  return [
-    rect(-REGION, -REGION, REGION, REGION),
-    ...heads.map((head) => rect(head.x - head.w / 2, head.y - head.h / 2, head.x + head.w / 2, head.y + head.h / 2))
-  ].join(" ");
-}
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var ARROW = 8;
 var OUTWARD = {
   [Position.Top]: [0, -1],
@@ -2666,8 +2657,7 @@ function DrawnLink({
   });
   const [px, py] = [-oy * (ARROW / 2), ox * (ARROW / 2)];
   const arrow = `M${String(targetX)},${String(targetY)} L${String(baseX + px)},${String(baseY + py)} L${String(baseX - px)},${String(baseY - py)} Z`;
-  const { clip } = useGraph();
-  return /* @__PURE__ */ jsxs("g", { clipPath: `url(#${clip})`, children: [
+  return /* @__PURE__ */ jsxs(Fragment, { children: [
     /* @__PURE__ */ jsx(
       BaseEdge,
       {
@@ -2856,7 +2846,7 @@ function Tip({ label, children }) {
 }
 
 // srcts/ui/nodes.tsx
-import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var UNCATEGORIZED = "uncategorized";
 var DOUBLE_CLICK = 500;
 function categoryOf(entry) {
@@ -2960,14 +2950,14 @@ function DrawnStack({ data, selected }) {
       "data-style": data.style,
       "data-selected": selected ? "" : void 0,
       style: { "--blockr-graph-stack-color": color },
-      children: data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment, { children: [
+      children: data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
         data.shape === "" ? null : /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
-        data.head === null ? null : /* @__PURE__ */ jsxs3(
+        data.head === null ? null : /* @__PURE__ */ jsx3(ViewportPortal, { children: /* @__PURE__ */ jsxs3(
           Button,
           {
             variant: "quiet",
-            className: "blockr-graph-stack-head nodrag",
-            style: { left: data.head.x, top: data.head.y, maxWidth: data.head.width },
+            className: "blockr-graph-stack-head nodrag nopan",
+            style: { left: data.head.x, top: data.head.y, maxWidth: data.head.width, "--blockr-graph-stack-color": color },
             "aria-label": `Collapse ${data.name}`,
             onPress: (event) => {
               toggle(event.target);
@@ -2977,8 +2967,8 @@ function DrawnStack({ data, selected }) {
               /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-chevron", children: /* @__PURE__ */ jsx3(Chevron, { collapsed: false }) })
             ]
           }
-        )
-      ] }) : /* @__PURE__ */ jsxs3(Fragment, { children: [
+        ) })
+      ] }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-title", children: [
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-label", children: data.name }),
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-count", children: count })
@@ -3097,7 +3087,7 @@ var EDGE_TYPES = { link: LinkView };
 var ORIGIN = [0.5, 0.5];
 var PAUSE = 500;
 function Canvas({ hovered, spread, size, onRefusal }) {
-  const { core, plugin, actions, clip } = useGraph();
+  const { core, plugin, actions } = useGraph();
   const board = useBoard(core);
   const selection = useSyncExternalStore(
     useCallback((notify) => core.selection.subscribe(notify), [core]),
@@ -3123,7 +3113,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
   const base = useMemo2(() => canvasOf(board, state), [board, state]);
   const canvas = useMemo2(() => changed(base, moves3), [base, moves3]);
   const selected = useMemo2(() => selectedIds(selection), [selection]);
-  const { nodes, edges, heads } = useMemo2(
+  const { nodes, edges } = useMemo2(
     () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread, dragging: dragged }),
     [canvas, registry, layout, selected, hovered, locked, spread, dragged]
   );
@@ -3386,8 +3376,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       selectNodesOnDrag: false,
       edgesFocusable: false,
       edgesReconnectable: false,
-      deleteKeyCode: null,
-      children: /* @__PURE__ */ jsx4("svg", { className: "blockr-graph-clip", "aria-hidden": "true", children: /* @__PURE__ */ jsx4("clipPath", { id: clip, clipPathUnits: "userSpaceOnUse", children: /* @__PURE__ */ jsx4("path", { d: keptRegion(heads), clipRule: "evenodd" }) }) })
+      deleteKeyCode: null
     }
   );
 }
@@ -3712,7 +3701,7 @@ function matching(outline, query) {
 }
 
 // srcts/ui/search.tsx
-import { Fragment as Fragment2, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx6, jsxs as jsxs5 } from "react/jsx-runtime";
 var DURATION2 = 300;
 function SearchPanel({ onClose }) {
   const { core, plugin } = useGraph();
@@ -3771,7 +3760,7 @@ function SearchPanel({ onClose }) {
         searching ? found.stacks.length + found.blocks.length === 0 ? /* @__PURE__ */ jsx6("p", { className: "blockr-graph-search-none", children: "No block or stack matches." }) : /* @__PURE__ */ jsxs5(Tree, { "aria-label": "Matches", className: "blockr-graph-outline", onAction: (key) => void pick(String(key)), children: [
           found.stacks.map(({ stack: stack2, name, blocks }) => /* @__PURE__ */ jsx6(TreeItem, { id: stackNode2(stack2), title: `${name} (${String(blocks.length)})` }, stackNode2(stack2))),
           found.blocks.map(({ block, name }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), title: name }, blockNode2(block)))
-        ] }) : /* @__PURE__ */ jsxs5(Fragment2, { children: [
+        ] }) : /* @__PURE__ */ jsxs5(Fragment3, { children: [
           /* @__PURE__ */ jsx6("h3", { className: "blockr-graph-search-heading", children: "Board contents" }),
           outline.stacks.length + outline.loose.length === 0 ? /* @__PURE__ */ jsx6("p", { className: "blockr-graph-search-none", children: "The board holds no block." }) : /* @__PURE__ */ jsxs5(
             Tree,
@@ -4015,7 +4004,6 @@ function GraphFrame({ core, plugin }) {
       notePasted(void 0);
     });
   }, [actions, core]);
-  const clip = `blockr-graph-heads-${useId().replace(/[^\w-]/g, "")}`;
   const graph = useMemo5(
     () => ({
       core,
@@ -4032,10 +4020,9 @@ function GraphFrame({ core, plugin }) {
           setSpread(null);
         }, FOLD);
       },
-      actions,
-      clip
+      actions
     }),
-    [actions, clip, core, plugin]
+    [actions, core, plugin]
   );
   const board = useBoard4(core);
   const empty = Object.keys(board.blocks).length === 0;
