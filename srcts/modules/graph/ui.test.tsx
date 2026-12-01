@@ -17,6 +17,7 @@ import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rowTexts, ste
 import { act } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BLOCK_HEIGHT, blockWidth } from "../../geometry/index.ts";
+import { loadDagre } from "../../layout/index.ts";
 import { defaultState, GRAPH } from "../../state/index.ts";
 import type { GraphState } from "../../state/index.ts";
 import * as graph from "./index.ts";
@@ -149,15 +150,23 @@ describe("the DAG's canvas", () => {
     expect(a.querySelector(".blockr-graph-dot")?.getAttribute("data-status")).toMatch(/^(ready|unevaluated|stale|waiting|invalid|failed)$/);
   });
 
-  test("draws a stack in a default colour of its own where core keeps none on it, with its name", async () => {
+  test("draws a stack in a default colour of its own where core keeps none on it, with its name in its head above the links", async () => {
     const { el } = await mounted();
     const s1 = nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack");
     expect(s1?.dataset.shows).toBe("expanded");
     expect(s1?.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
-    expect(s1?.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
+    const head = button(el, "Collapse Input");
+    expect(head.closest(".react-flow__viewport-portal")).not.toBeNull();
+    expect(head.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
+    expect(head.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
   });
 
   test("draws no node for a block until the class's start gives it a position", async () => {
+    // The class's start lays the board out once dagre has loaded. Loaded
+    // before the module mounts, dagre lets start do so within the act() of
+    // the mount, so that React draws the nodes there, and not in a task that
+    // no act() wraps, which React would warn about.
+    await loadDagre();
     const { el, core } = await mounted(helloWith(undefined));
     await vi.waitFor(() => {
       expect(nodeIds(el)).toHaveLength(7);
@@ -265,13 +274,34 @@ describe("a stack", () => {
     });
   });
 
-  test("collapses through the button on its box", async () => {
+  test("collapses through a press on its head, and expands through a press on its name in its collapsed box", async () => {
+    const { el, core } = await mounted();
+    expect(button(el, "Collapse Input").textContent).toBe("Input");
+    await pointerPress(button(el, "Collapse Input"));
+    await vi.waitFor(() => {
+      expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
+    });
+    const name = button(el, "Expand Input");
+    expect(name.textContent).toBe("Input");
+    expect(name.closest(".blockr-graph-stack-title")).toBe(nodeOf(el, "s:s1").querySelector(".blockr-graph-stack-title"));
+    await pointerPress(name);
+    await vi.waitFor(() => {
+      expect(nodeIds(el)).toHaveLength(7);
+    });
+    expect(nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack")?.dataset.shows).toBe("expanded");
+  });
+
+  test("drops the double click that a press on its head starts, whose second click lands on its collapsed box", async () => {
     const { el, core } = await mounted();
     await pointerPress(button(el, "Collapse Input"));
     await vi.waitFor(() => {
       expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
     });
-    expect(button(el, "Expand Input")).toBeDefined();
+    await act(async () => {
+      nodeOf(el, "s:s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
   });
 });
 

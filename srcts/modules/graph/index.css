@@ -286,9 +286,29 @@
 }
 
 /*
- * A stack: a box behind its blocks in its colour, with its name above it, or
- * the small box of a collapsed stack or of a stack that holds no block, which
- * holds its name and the number of its blocks.
+ * A stack: a shape or a box behind its blocks in its colour, as the layout's
+ * stack style has it, or the small box of a collapsed stack or of a stack
+ * that holds no block, which holds its name and the number of its blocks.
+ * An expanded stack's head sits inside its shape or its box, where the DAG
+ * places it (../../ui/elements.ts): its name, and right after it a chevron,
+ * in the colour of the text around them. The whole head is the button that
+ * collapses the stack. It is as wide as the name and the chevron, but no
+ * wider than the row that the DAG makes room for, which cuts a longer name.
+ * It keeps to the end of that row that the DAG gives: the right end in a
+ * box, and the left end in a shape. It lies in
+ * React Flow's viewport portal, above the nodes and the links, even those
+ * that a selection raises, and blurs what lies under it, so that a link
+ * under the head shows through it, soft, while the head itself shows no
+ * pill. While the pointer is over the head, it shows as a pill: a tint of
+ * the stack's colour, with a ring in that colour.
+ * The small box of a collapsed stack holds the same name and chevron, which
+ * are the button that expands the stack and show as the same pill under the
+ * pointer, above the number of the stack's blocks. A stack that holds no
+ * block holds its name alone, which is no button, lined up with the name of
+ * a collapsed stack.
+ * Under bubble and hull, the node of an expanded stack draws its shape and
+ * takes no pointer, so that a press beside its shape lands on what lies
+ * under it, while the shape takes it.
  */
 .blockr-graph-stack {
   position: relative;
@@ -300,21 +320,83 @@
   background: color-mix(in oklab, var(--blockr-graph-stack-color) 7%, transparent);
 }
 
+.blockr-graph-stack[data-shows="expanded"]:not([data-style="box"]) {
+  border: none;
+  background: none;
+}
+
 .blockr-graph-stack[data-shows="empty"] {
   border-style: dashed;
 }
 
-.blockr-graph-stack[data-selected] {
+.blockr-graph-stack[data-selected]:is([data-shows="collapsed"], [data-shows="empty"], [data-style="box"]) {
   outline: 2px solid var(--bk-color-primary);
   outline-offset: 2px;
 }
 
-.blockr-graph-stack-name {
+.blockr-graph-stack-shape {
   position: absolute;
-  bottom: 100%;
-  left: 4px;
-  max-width: calc(100% - 8px);
-  margin-bottom: 3px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.blockr-graph-stack-shape path {
+  fill: color-mix(in oklab, var(--blockr-graph-stack-color) 7%, transparent);
+  stroke: var(--blockr-graph-stack-color);
+  stroke-width: 1.5px;
+  pointer-events: visiblePainted;
+}
+
+.blockr-graph-stack[data-selected] .blockr-graph-stack-shape path {
+  stroke: var(--bk-color-primary);
+  stroke-width: 2.5px;
+}
+
+.blockr-graph .blockr-graph-stack-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 0 0 8px;
+  border-radius: 10px;
+  color: inherit;
+}
+
+.blockr-graph .blockr-graph-stack-head[data-end] {
+  position: absolute;
+  z-index: 1002;
+  backdrop-filter: blur(2.5px);
+  pointer-events: auto;
+}
+
+.blockr-graph .blockr-graph-stack-head[data-end="right"] {
+  transform: translateX(-100%);
+}
+
+.blockr-graph .blockr-graph-stack-head:hover {
+  color: inherit;
+  background: color-mix(in oklab, color-mix(in oklab, var(--blockr-graph-stack-color) 14%, var(--bk-color-card)) 50%, transparent);
+  box-shadow: inset 0 0 0 1px var(--blockr-graph-stack-color);
+}
+
+.blockr-graph-stack-chevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.blockr-graph-stack-name {
+  min-width: 0;
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
@@ -326,44 +408,34 @@
 .blockr-graph-stack-title {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
   box-sizing: border-box;
   height: 100%;
-  padding: 0 32px 0 12px;
+  padding: 0 10px 0 4px;
   overflow: hidden;
 }
 
 .blockr-graph-stack-label {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding-left: 8px;
   overflow: hidden;
   font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .blockr-graph-stack-count {
+  padding-left: 8px;
   color: var(--bk-color-muted-foreground);
   font-size: 11px;
   line-height: 14px;
 }
 
-.blockr-graph .blockr-graph-collapse {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-}
-
-.blockr-graph-stack:not([data-shows="expanded"]) .blockr-graph-collapse {
-  top: calc(50% - 10px);
-  right: 6px;
-}
-
-.blockr-graph-collapse svg[data-collapsed] {
+.blockr-graph svg[data-collapsed] {
   transform: rotate(-90deg);
 }
 

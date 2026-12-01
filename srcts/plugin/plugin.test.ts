@@ -5,7 +5,7 @@ import type { Board, Delta } from "@blockr/core";
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { collapse, expand } from "../collapse/index.ts";
-import { canvasOf, distance, gapOf, shownBox } from "../geometry/index.ts";
+import { boxOfBlock, canvasOf, distance, gapOf, overlaps, shownBox } from "../geometry/index.ts";
 import { layOut, loadDagre } from "../layout/index.ts";
 import { GRAPH, isPoint } from "../state/index.ts";
 import type { Layout, Point } from "../state/index.ts";
@@ -104,7 +104,9 @@ describe("the class's afterStep", () => {
     const state = { positions: { a: at(0, 0), b: at(400, 0) }, stacks: { s: { collapsed: 1, moved: none } } };
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
-    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, 0) }]);
+    // The stack's box held its head above block a, which reaches 30 px above
+    // the padding around a, so its middle lies 15 px above a's.
+    expect(afterStep(board, before, GRAPH)).toEqual([{ op: "replace", path: path("stacks", "s"), value: at(200, -15) }]);
   });
 
   test("drops the position of a stack that holds a block", () => {
@@ -147,13 +149,107 @@ describe("making room around the stacks that a step grows or forms", () => {
     state: { positions: { iris: at(0, 0), head: at(0, 150), bound: at(0, 300), bod: at(300, 0), cw: at(450, 0), joined: at(375, 150) } },
   };
 
-  test("moves the blocks that a stack's box grows over off it, and leaves the stack where it is", () => {
+  test("makes room around every expanded stack where the step switches the stack style from bubble to box", () => {
+    // Block c sits in the corner of the box of the stack s, a gap from the
+    // padding around each of its blocks, so beside its shape.
+    const bubbled = boardOf({ blocks: { a: "A", b: "B", c: "C" }, stacks: { s: ["a", "b"] }, state: { positions: { a: at(0, 0), b: at(300, 300), c: at(300, 0) } } });
+    const boxed = withState(bubbled, { layout: { ...stateOf(bubbled).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)))).toEqual([["block:c", "s"]]);
+    const patches = afterStep(boxed, bubbled, GRAPH);
+    expect(patches.map((patch) => patch.path)).toEqual([path("positions", "c")]);
+    const after = patched(boxed, patches);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    // Switching back moves nothing, since the shape of s lies within its box.
+    expect(afterStep(bubbled, boxed, GRAPH)).toEqual([]);
+  });
+
+  test("makes room around a stack whose hull covers a block in the corner of an L, where the step switches the stack style from bubble to hull", () => {
+    // Block x lies in the corner of the L that the blocks p, q and r of the
+    // stack s form, a gap from the padding around each, so beside its
+    // bubble, but within the gap of its hull, whose edge from p to r runs
+    // about 20 px from x.
+    const bubbled = boardOf({
+      blocks: { p: "P", q: "Q", r: "R", x: "X" },
+      stacks: { s: ["p", "q", "r"] },
+      state: { positions: { p: at(0, 0), q: at(0, 300), r: at(300, 300), x: at(220, 80) } },
+    });
+    expect(intruders(canvasOf(bubbled, stateOf(bubbled)), gap - 0.5)).toEqual([]);
+    const hulled = withState(bubbled, { layout: { ...stateOf(bubbled).layout, stack_style: "hull" } });
+    expect(intruders(canvasOf(hulled, stateOf(hulled)), gap - 0.5)).toEqual([["block:x", "s"]]);
+    const after = stepped(hulled, bubbled);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["p", "q", "r"])).toEqual([at(0, 0), at(0, 300), at(300, 300)]);
+  });
+
+  test("makes room around a stack whose head moves over a block, where the step switches the stack style from box to bubble", () => {
+    // Block p of the stack s sits above block q and to its right. Under box,
+    // the head sits at the box's top right corner, and its box ends where the
+    // padding around p does, 136 px right of q's middle, 148 px short of
+    // block x. Under bubble, the head starts above p instead, and its long
+    // name takes its box to 240 px right of q's middle, within the gap of x.
+    const spec: BoardSpec = {
+      blocks: { p: "P", q: "Q", x: "X" },
+      stacks: { s: ["p", "q"] },
+      state: { positions: { p: at(100, 0), q: at(0, 150), x: at(300, -46) } },
+    };
+    const plain = boardOf(spec);
+    const named = { ...plain, stacks: { s: { name: "A much longer name", blocks: ["p", "q"], color: null } } };
+    const boxed = withState(named, { layout: { ...stateOf(named).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)), gap - 0.5)).toEqual([]);
+    const bubbled = withState(boxed, { layout: { ...stateOf(boxed).layout, stack_style: "bubble" } });
+    expect(intruders(canvasOf(bubbled, stateOf(bubbled)), gap - 0.5)).toEqual([["block:x", "s"]]);
+    const after = stepped(bubbled, boxed);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["p", "q"])).toEqual([at(100, 0), at(0, 150)]);
+  });
+
+  test("makes room around a stack whose head a rename widens over a block", () => {
+    // The box of the head of s ends where the padding around block a ends, 36
+    // px right of a's middle, so block x sits 98 px right of it. Renamed, the
+    // head's box ends 134 px right of a's middle, where x starts.
+    const before = boardOf({ blocks: { a: "A", x: "X" }, stacks: { s: ["a"] }, state: { positions: { a: at(0, 0), x: at(150, -46) } } });
+    expect(intruders(canvasOf(before, stateOf(before)), gap - 0.5)).toEqual([]);
+    const board = { ...before, stacks: { s: { name: "A much longer name", blocks: ["a"], color: null } } };
+    const after = stepped(board, before);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["a"])).toEqual([at(0, 0)]);
+  });
+
+  test("moves a stack that lies in the box of another out of it, where the step switches the stack style from bubble to box", () => {
+    // The stack t, which holds block c, sits in the corner of the box of the
+    // stack s, a gap from the padding around each block of s.
+    const bubbled = boardOf({
+      blocks: { a: "A", b: "B", c: "C" },
+      stacks: { s: ["a", "b"], t: ["c"] },
+      state: { positions: { a: at(0, 0), b: at(300, 300), c: at(300, 0) } },
+    });
+    const boxed = withState(bubbled, { layout: { ...stateOf(bubbled).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)))).toEqual([["block:c", "s"]]);
+    const after = stepped(boxed, bubbled);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["a", "b"])).toEqual([at(0, 0), at(300, 300)]);
+  });
+
+  test("moves none of the blocks that a stack's box grows over, where they keep the gap from the padding around each of its blocks", () => {
     const before = boardOf(example);
     const board = boardOf({ ...example, stacks: { joins: ["bod", "cw", "joined", "bound"] } });
-    expect(intruders(canvasOf(board, stateOf(board)))).toEqual([
-      ["block:iris", "joins"],
-      ["block:head", "joins"],
-    ]);
+    // Once Rbind joins Joins, the box of Joins holds Dataset and Head, but its
+    // shape holds neither, as neither lies within the gap of the padding
+    // around a block of Joins.
+    const canvas = canvasOf(board, stateOf(board));
+    const box = shownBox(canvas, "joins");
+    if (box === undefined) throw new Error("no box");
+    for (const block of ["iris", "head"]) expect(overlaps(boxOfBlock(canvas, block) ?? box, box)).toBe(true);
+    expect(intruders(canvas, gap - 0.5)).toEqual([]);
+    expect(stepped(board, before)).toEqual(board);
+  });
+
+  test("moves the blocks within the gap of the padding around a block that joins a stack off it, and leaves the stack where it is", () => {
+    // Head sits 28 px above Rbind, which then joins Joins.
+    const spec: BoardSpec = { ...example, state: { positions: { ...example.state?.positions, head: at(0, 220) } } };
+    const before = boardOf(spec);
+    const board = boardOf({ ...spec, stacks: { joins: ["bod", "cw", "joined", "bound"] } });
+    expect(intruders(canvasOf(board, stateOf(board)), gap - 0.5)).toEqual([["block:head", "joins"]]);
     const after = stepped(board, before);
     expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
     const joins = ["bod", "cw", "joined", "bound"];
@@ -161,7 +257,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     expect(reshaped(canvasOf(before, stateOf(before)), canvasOf(after, stateOf(after)))).toEqual([]);
   });
 
-  test("moves a stack that a stack's box grows towards off it, as one", () => {
+  test("moves a stack that a stack's shape grows towards off it, as one", () => {
     const spec: BoardSpec = {
       blocks: { a: "A", b: "B", c: "C", d: "D" },
       stacks: { s1: ["a", "b"], s2: ["c", "d"] },
@@ -179,16 +275,27 @@ describe("making room around the stacks that a step grows or forms", () => {
     expect(stateOf(after).positions.c?.x).toBeGreaterThan(300);
   });
 
-  test("moves what lies in the box of a stack that the step forms off it, and what lies within the gap of it", () => {
+  test("moves what lies within the gap of the padding around a block of a stack that the step forms off it", () => {
+    const spec: BoardSpec = {
+      blocks: { x: "X", y: "Y", z: "Z", w: "W" },
+      state: { positions: { x: at(0, 0), z: at(100, 0), y: at(300, 0), w: at(150, 100) } },
+    };
+    const before = boardOf(spec);
+    const board = boardOf({ ...spec, stacks: { s: ["x", "y"] } });
+    expect(intruders(canvasOf(board, stateOf(board)), gap - 0.5)).toEqual([["block:z", "s"]]);
+    const after = stepped(board, before);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["x", "y"])).toEqual([at(0, 0), at(300, 0)]);
+  });
+
+  test("leaves what lies between the blocks of a stack that the step forms, where it keeps the gap from the padding around each", () => {
     const spec: BoardSpec = {
       blocks: { x: "X", y: "Y", z: "Z", w: "W" },
       state: { positions: { x: at(0, 0), z: at(150, 0), y: at(300, 0), w: at(150, 100) } },
     };
     const before = boardOf(spec);
     const board = boardOf({ ...spec, stacks: { s: ["x", "y"] } });
-    const after = stepped(board, before);
-    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
-    expect(positions(after, ["x", "y"])).toEqual([at(0, 0), at(300, 0)]);
+    expect(stepped(board, before)).toEqual(board);
   });
 
   test("moves the blocks of a stack that the step leaves without blocks off its box", () => {
@@ -196,7 +303,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     const before = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: ["a", "b"] }, state });
     const board = boardOf({ blocks: { a: "A", b: "B" }, stacks: { s: [] }, state });
     const after = stepped(board, before);
-    expect(stateOf(after).stacks.s).toEqual(at(50, 0));
+    expect(stateOf(after).stacks.s).toEqual(at(50, -15));
     const box = shownBox(canvasOf(after, stateOf(after)), "s");
     if (box === undefined) throw new Error("no box");
     for (const block of ["a", "b"]) {
@@ -205,7 +312,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     }
   });
 
-  test("moves a stack aside as one, where Repulsion places a block that the step adds in its box", () => {
+  test("moves a stack aside as one, where Repulsion places a block that the step adds between two of its blocks, too close to both", () => {
     const spec: BoardSpec = {
       blocks: { u: "U", w: "W" },
       stacks: { s: ["u", "w"] },
@@ -242,13 +349,15 @@ describe("making room around the stacks that a step grows or forms", () => {
   test("changes nothing after a step that lays the board out again, which keeps the gap from every stack's box", async () => {
     const dagre = await loadDagre();
     for (const direction of ["TB", "LR"] as const) {
-      const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 };
-      const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
-      const first = layOut(dagre, canvasOf(plain, stateOf(plain)), layout);
-      const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
-      const before = withState(stacked, { positions: first.positions, layout });
-      const laid = layOut(dagre, canvasOf(stacked, stateOf(stacked)), layout);
-      expect(afterStep(withState(stacked, { positions: laid.positions, layout }), before, GRAPH), direction).toEqual([]);
+      for (const stack_style of ["bubble", "hull", "box"] as const) {
+        const layout: Layout = { direction, spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style };
+        const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
+        const first = layOut(dagre, canvasOf(plain, stateOf(plain)), layout);
+        const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+        const before = withState(stacked, { positions: first.positions, layout });
+        const laid = layOut(dagre, canvasOf(stacked, stateOf(stacked)), layout);
+        expect(afterStep(withState(stacked, { positions: laid.positions, layout }), before, GRAPH), `${direction} ${stack_style}`).toEqual([]);
+      }
     }
   });
 

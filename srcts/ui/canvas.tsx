@@ -10,8 +10,11 @@
 // - As a drag ends, the DAG runs change_position of blockr.graph once, with
 //   every block and every stack without blocks that moved, so that a drag is
 //   one step.
-//   A drag changes no stack, so a block that the user drops on the box of
-//   another stack stays out of that stack (./moves.ts).
+//   A drag changes no stack, so a block that the user drops on the shape or
+//   the box of another stack stays out of that stack (./moves.ts).
+//   While the drag lasts, the shapes of stacks do not keep clear of what it
+//   moves, so that the shapes that it passes over stay as they are
+//   (../shape).
 // - A run of presses of the arrow keys becomes one step once the user pauses,
 //   or once the focus leaves the block.
 // - A drag from a result to an input, or from an input to a result, draws a
@@ -25,7 +28,7 @@
 //   the link came from, through their roles, append_block_role and
 //   prepend_block_role, so that a board action that the app picks for either
 //   plays it here too. The new block starts at the drop (./actions.ts).
-// - A double click on a stack's box collapses or expands the stack.
+// - A double click on a stack's shape or box collapses or expands the stack.
 // - A right click on a node, a link, a stack or the canvas opens that
 //   object's menu of board actions, at the pointer, or the selection's menu
 //   where the object is one of several that the user selected, and so does a
@@ -127,13 +130,15 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
     movesRef.current = next;
     setMovesState(next);
   }, []);
+  // What the drag that goes on moves, until its step has run.
+  const [dragged, setDragged] = useState<Changes>(NO_MOVES);
 
   const base = useMemo(() => canvasOf(board, state), [board, state]);
   const canvas = useMemo(() => changed(base, moves), [base, moves]);
   const selected = useMemo(() => selectedIds(selection), [selection]);
   const { nodes, edges } = useMemo(
-    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread }),
-    [canvas, registry, layout, selected, hovered, locked, spread],
+    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread, dragging: dragged }),
+    [canvas, registry, layout, selected, hovered, locked, spread, dragged],
   );
 
   // The nodes and the edges drawn last, which the selection reads as it
@@ -162,9 +167,10 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         // Core has told the user why the store refused the step.
       } finally {
         setMoves(NO_MOVES);
+        setDragged(NO_MOVES);
       }
     },
-    [core, setMoves],
+    [core, setMoves, setDragged],
   );
 
   // Runs the moves of the arrow keys that the DAG has not run yet, unless a
@@ -266,7 +272,9 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         const from = lead === undefined ? undefined : dragging.from.get(lead);
         const to = lead === undefined ? undefined : moved.get(lead);
         if (from !== undefined && to !== undefined) {
-          setMoves(merged(dragging.pending, dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout)));
+          const byDrag = dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout);
+          setMoves(merged(dragging.pending, byDrag));
+          setDragged(byDrag);
         }
       } else if (moved.size > 0) {
         const now = movesRef.current;
@@ -279,7 +287,7 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         scheduleSelects();
       }
     },
-    [centre, current, layout, runKeys, scheduleSelects, setMoves],
+    [centre, current, layout, runKeys, scheduleSelects, setMoves, setDragged],
   );
 
   const onEdgesChange = useCallback(

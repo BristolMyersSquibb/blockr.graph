@@ -19,11 +19,12 @@ export const GRAPH: Pick<PluginClassId, "package" | "id"> = { package: "blockr.g
 // It holds no position, so the DAG lays the whole board out as the board
 // opens.
 // Its layout is the one that R's graph_layout() gives by default, as the
-// default of R's new_graph_plugin() holds it.
+// default of R's new_graph_plugin() holds it, where no blockr option
+// stack_style sets how the DAG draws stacks.
 export const defaultState: GraphState = {
   positions: {},
   stacks: {},
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 },
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" },
 };
 
 // The DAG's state on the board, under the package and the id of the plugin's
@@ -77,7 +78,8 @@ function isLayout(value: Json | undefined): value is Layout {
     (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") &&
     (value.placement === "repulsion" || value.placement === "beside") &&
     typeof value.snap === "boolean" &&
-    typeof value.snap_size === "number"
+    typeof value.snap_size === "number" &&
+    (value.stack_style === "bubble" || value.stack_style === "hull" || value.stack_style === "box")
   );
 }
 

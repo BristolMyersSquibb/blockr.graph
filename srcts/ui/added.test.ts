@@ -5,6 +5,7 @@
 import type { Delta } from "@blockr/core";
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
+import { defaultState } from "../state/index.ts";
 import { boardOf, withState } from "../testing/index.ts";
 import { startAt } from "./added.ts";
 
@@ -41,16 +42,31 @@ describe("what a board action adds", () => {
     expect(startAt(after, [{ stacks: { add: { t: held(after.stacks, "t") } } }], point, { id })).toEqual([]);
   });
 
-  test("starts at the free spot nearest the point, out of the box of a stack that does not hold the block", () => {
+  test("starts at the free spot nearest the point, out of the padding around a block of a stack that does not hold the block", () => {
     const after = boardOf({
       blocks: { a: "A", b: "B", n: "N" },
       stacks: { s: ["a", "b"] },
       state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } } },
     });
-    // The stack's box is 92 px tall, so the block's node keeps the gap of 70
-    // px from it 142 px above its middle, which the grid rounds up to 150.
+    // The block's node keeps the gap of 70 px from the padding of 20 px
+    // around block a 122 px from a's middle, which the grid rounds up to 130.
+    expect(startAt(after, [{ blocks: { add: { n: held(after.blocks, "n") } } }], { x: 100, y: 0 }, { id })).toEqual([
+      { id: CHANGE_POSITION, args: { positions: { n: { x: 130, y: 0 } } } },
+    ]);
+  });
+
+  test("starts at the free spot nearest the point, out of the box of a stack that does not hold the block, under the stack style box", () => {
+    const after = boardOf({
+      blocks: { a: "A", b: "B", n: "N" },
+      stacks: { s: ["a", "b"] },
+      state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } }, layout: { ...defaultState.layout, stack_style: "box" } },
+    });
+    // The stack's box reaches 76 px above its blocks' middles, with its head,
+    // and 46 px below them. So the block's node keeps the gap of 70 px from it
+    // 142 px below its middle, which the grid rounds up to 150, nearer than
+    // the 172 px above it.
     expect(startAt(after, [{ blocks: { add: { n: held(after.blocks, "n") } } }], { x: 200, y: 0 }, { id })).toEqual([
-      { id: CHANGE_POSITION, args: { positions: { n: { x: 200, y: -150 } } } },
+      { id: CHANGE_POSITION, args: { positions: { n: { x: 200, y: 150 } } } },
     ]);
   });
 

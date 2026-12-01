@@ -22,8 +22,8 @@ THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-@xyflow/react 13.0.1, in xyflow-82a19db7.js and xyflow-e932e134.css
-@xyflow/system 1.0.0, in xyflow-82a19db7.js
+@xyflow/react 13.0.1, in xyflow-620d14df.js and xyflow-e932e134.css
+@xyflow/system 1.0.0, in xyflow-620d14df.js
 
 MIT License
 
@@ -49,7 +49,33 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-classcat 5.0.5, by Jorge Bucaran, in xyflow-82a19db7.js
+bubblesets-js 3.0.1, by Samuel Gratzl, in bubblesets-0382f1ff.js
+
+MIT License
+
+Copyright (c) 2021-2022 Samuel Gratzl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+
+classcat 5.0.5, by Jorge Bucaran, in xyflow-620d14df.js
 
 Copyright © Jorge Bucaran <<https://jorgebucaran.com>>
 
@@ -61,12 +87,12 @@ THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ------------------------------------------------------------------------------
 
-d3-color 3.1.1, by Mike Bostock, in xyflow-82a19db7.js
-d3-drag 3.0.1, by Mike Bostock, in xyflow-82a19db7.js
-d3-interpolate 3.0.2, by Mike Bostock, in xyflow-82a19db7.js
-d3-selection 3.0.1, by Mike Bostock, in xyflow-82a19db7.js
-d3-transition 3.0.2, by Mike Bostock, in xyflow-82a19db7.js
-d3-zoom 3.0.1, by Mike Bostock, in xyflow-82a19db7.js
+d3-color 3.1.1, by Mike Bostock, in xyflow-620d14df.js
+d3-drag 3.0.1, by Mike Bostock, in xyflow-620d14df.js
+d3-interpolate 3.0.2, by Mike Bostock, in xyflow-620d14df.js
+d3-selection 3.0.1, by Mike Bostock, in xyflow-620d14df.js
+d3-transition 3.0.2, by Mike Bostock, in xyflow-620d14df.js
+d3-zoom 3.0.1, by Mike Bostock, in xyflow-620d14df.js
 
 Copyright 2010-2026 Mike Bostock
 
@@ -84,8 +110,8 @@ THIS SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-d3-dispatch 1.0.6, by Mike Bostock, in xyflow-82a19db7.js
-d3-timer 1.0.10, by Mike Bostock, in xyflow-82a19db7.js
+d3-dispatch 1.0.6, by Mike Bostock, in xyflow-620d14df.js
+d3-timer 1.0.10, by Mike Bostock, in xyflow-620d14df.js
 
 Copyright 2010-2016 Mike Bostock
 All rights reserved.
@@ -117,7 +143,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ------------------------------------------------------------------------------
 
-d3-ease 3.0.2, by Mike Bostock, in xyflow-82a19db7.js
+d3-ease 3.0.2, by Mike Bostock, in xyflow-620d14df.js
 
 Copyright 2010-2026 Mike Bostock
 Copyright 2001 Robert Penner
@@ -176,7 +202,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-zustand 5.1.0, by Paul Henschel, in xyflow-82a19db7.js
+zustand 5.1.0, by Paul Henschel, in xyflow-620d14df.js
 
 MIT License
 

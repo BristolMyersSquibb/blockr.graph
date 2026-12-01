@@ -11,6 +11,7 @@ export {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  ViewportPortal,
 } from "./vendor.ts";
 export type {
   Edge,

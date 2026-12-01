@@ -9,7 +9,8 @@ graph_layout(
   spacing = c("normal", "compact", "loose"),
   placement = c("repulsion", "beside"),
   snap = FALSE,
-  snap_size = 20
+  snap_size = 20,
+  stack_style = blockr_option("stack_style", "bubble")
 )
 }
 \arguments{
@@ -25,15 +26,19 @@ place.}
 \code{snap_size}.}
 
 \item{snap_size}{The size that positions snap to, in pixels of the canvas.}
+
+\item{stack_style}{\code{"bubble"}, \code{"hull"} or \code{"box"}: how the DAG draws a
+stack that shows its blocks. It defaults to the blockr option
+\code{stack_style}, or to \code{"bubble"} where that is not set.}
 }
 \value{
-An object of class \code{graph_layout}, a list of the five settings.
+An object of class \code{graph_layout}, a list of the six settings.
 }
 \description{
 The layout holds how the DAG arranges the board: the way that the board
 runs and its gaps, which laying the board out again follows, how a block
-that a step adds gets its place, and whether the DAG snaps the positions
-that it sets.
+that a step adds gets its place, whether the DAG snaps the positions that
+it sets, and how it draws a stack.
 The constructor \code{\link[=new_graph_plugin]{new_graph_plugin()}} takes the layout that a board starts
 with.
 }
@@ -44,10 +49,24 @@ into.
 It then moves the blocks around it, the nearest the most, to make room.
 Under \code{"beside"}, it moves what a step adds to the nearest free spot
 instead, and moves no other block.
+
+Under the stack style \code{"bubble"}, the DAG draws a stack that shows its
+blocks as a rounded shape that holds each of them, and bends around every
+block that the stack does not hold.
+Under \code{"hull"}, it draws the convex hull of the blocks, with round corners.
+Under \code{"box"}, it draws a box around them.
+Each way, it keeps every block that the stack does not hold out of the
+bubble, the hull or the box.
+The default comes from the blockr option \code{stack_style}, so an app sets it
+with \code{options(blockr.stack_style = "box")}, and a deployment with the
+environment variable \code{BLOCKR_STACK_STYLE}.
+A board keeps the stack style that it was saved with.
 }
 \examples{
 graph_layout()
 
 graph_layout(direction = "LR", placement = "beside", snap = TRUE)
+
+graph_layout(stack_style = "box")
 
 }

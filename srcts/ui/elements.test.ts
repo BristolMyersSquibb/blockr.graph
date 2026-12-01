@@ -5,7 +5,8 @@ import type { BlockRegistry, Board, RegistryEntry, RegistryId } from "@blockr/co
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { Position } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, headWidth, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { shapePath, stackShape } from "../shape/index.ts";
 import { defaultState, GRAPH } from "../state/index.ts";
 import type { GraphState, Layout } from "../state/index.ts";
 import { boardOf, stateOf, withState } from "../testing/index.ts";
@@ -433,6 +434,82 @@ describe("a stack", () => {
     expect(s2.position).toEqual({ x: 500, y: 0 });
     expect([s2.width, s2.height]).toEqual([STACK_WIDTH, STACK_HEIGHT]);
     expect(s2.data).toMatchObject({ shows: "empty", count: 0, name: "Empty", color: "#66c2a5", handles: [] });
+  });
+
+  test("that the DAG shows expanded draws its shape in its box, which alone takes the pointer, with its head above its topmost block", () => {
+    const board = stacked({});
+    const canvas = canvasOf(board, stateOf(board));
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    const box = expandedBox(canvas, "s1");
+    const shape = stackShape(canvas, "s1");
+    if (box === undefined || shape === undefined) throw new Error("No shape");
+    expect(s1.data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+    expect(s1.data.shape).toMatch(/^M.+Z$/);
+    // Block a, at the origin, is the topmost: the padding around it starts
+    // 36 px left of a's middle and 46 px above it. The head starts 10 px
+    // within that padding, sits on its top edge, 20 px tall, and is as wide
+    // as the name and the chevron take.
+    expect(s1.data.head).toEqual({ x: -26, y: -66, width: headWidth("s1"), end: "left" });
+    expect(s1.data.style).toBe("bubble");
+    expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("that the DAG shows expanded under the stack style box draws no shape, and takes the pointer on all its box, with its head at its top right corner", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "box" } });
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    // The box around blocks a and b ends 36 px right of their middles, and
+    // the head ends 10 px within it.
+    const width = headWidth("s1");
+    expect(s1.data).toMatchObject({ shows: "expanded", shape: "", head: { x: 26 - width, y: -66, width, end: "right" }, style: "box" });
+    expect(s1.style).toBeUndefined();
+  });
+
+  test("that the DAG shows expanded under the stack style hull draws its hull in its box, which alone takes the pointer, with its head above its topmost block", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "hull" } });
+    const canvas = canvasOf(board, stateOf(board));
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    const box = expandedBox(canvas, "s1");
+    const hull = stackShape(canvas, "s1");
+    if (box === undefined || hull === undefined) throw new Error("No hull");
+    expect(s1.data.shape).toBe(shapePath(hull, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+    expect(s1.data).toMatchObject({ shows: "expanded", style: "hull", head: { x: -26, y: -66, width: headWidth("s1"), end: "left" } });
+    expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("puts its head above its topmost block under the stack style bubble, and at the top right corner of its box under box", () => {
+    const spec = {
+      blocks: { p: "P", q: "Q" },
+      stacks: { s: ["q", "p"] },
+      state: { positions: { p: { x: 200, y: 0 }, q: { x: 0, y: 200 } } },
+    };
+    // The padding around block p starts 200 - 16 - 20 = 164 px right of the
+    // middle of q, and the head starts 10 px within it. The head sits on the
+    // top edge of that padding, 46 px above p's middle, 20 px tall.
+    expect(stackNode(drawn(boardOf(spec)).nodes, "s").data.head).toEqual({ x: 174, y: -66, width: headWidth("s"), end: "left" });
+    // Under box, the head ends 10 px within the box, which the padding around
+    // p ends 236 px right of q's middle, on the same line.
+    const boxed = boardOf({ ...spec, state: { ...spec.state, layout: { ...defaultState.layout, stack_style: "box" } } });
+    expect(stackNode(drawn(boxed).nodes, "s").data.head).toEqual({ x: 226 - headWidth("s"), y: -66, width: headWidth("s"), end: "right" });
+  });
+
+
+  test("that is collapsed, or holds no block, draws no shape, and takes the pointer on all its box", () => {
+    const collapsed = withState(stacked({}), { stacks: { s1: { collapsed: 1, moved: { positions: {}, stacks: {} } } } });
+    const s1 = stackNode(drawn(collapsed).nodes, "s1");
+    expect(s1.data.shape).toBe("");
+    expect(s1.style).toBeUndefined();
+  });
+
+  test("draws its shape clear of the nodes around it, but for those that a drag moves", () => {
+    const board = stacked({});
+    const state = stateOf(board);
+    const canvas = canvasOf(board, state);
+    const dragging = { positions: { d: { x: 300, y: 150 } }, points: {} };
+    const { nodes } = elementsOf({ canvas, registry: REGISTRY, layout: state.layout, selected: new Set(), hovered: null, locked: false, spread: null, dragging });
+    const box = expandedBox(canvas, "s1");
+    const shape = stackShape(canvas, "s1", dragging);
+    if (box === undefined || shape === undefined) throw new Error("No shape");
+    expect(stackNode(nodes, "s1").data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
   });
 
   test("draws its box around the moves that the DAG keeps while the user drags", () => {

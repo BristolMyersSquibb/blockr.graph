@@ -11,10 +11,17 @@
 //    rather than a place from the strategy. The position takes the place of
 //    `collapsed` and `moved` in its entry, since a stack that holds no block
 //    shows as a collapsed stack does already.
-// 3. It makes room around each stack whose box the step grew or formed,
-//    whatever the placement, so that no stack's box holds a block that the
-//    stack does not hold, and no two stacks' boxes come within the gap of
-//    each other (clearStacks() in ../room).
+// 3. It makes room around each stack whose shape or box the step grew or
+//    formed, whatever the placement, so that no block that a stack does not
+//    hold lies in what the stack covers, nor within the gap of it, and no
+//    two stacks come that close to each other (clearStacks() in ../room).
+//    A step that switches the stack style makes room around every expanded
+//    stack in the same way, since what a stack covers changes: its box
+//    covers more than its hull, which covers more than the padding around
+//    its blocks, and its head sits at the box's top right corner under box,
+//    but above its topmost block under bubble and hull. It makes room around one stack at a time, in the order that the
+//    board holds them, so that a stack that lies in the box of another moves
+//    out of it.
 // 4. It drops each block and stack that making room moves from what
 //    collapses moved, so that no expand puts it back.
 // 5. It drops the entry of each stack that holds a block and has a position.
@@ -32,11 +39,23 @@
 // back what they take back with its position.
 
 import type { Board, Patch, PluginClassId, StackId } from "@blockr/core";
-import { boxOfBlock, canvasOf, changed, expandedBox, gapOf, merged, NO_CHANGES, shownBox, snapChanges, snapPoint } from "../geometry/index.ts";
+import {
+  boxOfBlock,
+  canvasOf,
+  changed,
+  coveredBoxes,
+  expandedBox,
+  gapOf,
+  merged,
+  NO_CHANGES,
+  shownBox,
+  snapChanges,
+  snapPoint,
+} from "../geometry/index.ts";
 import type { Box, Canvas } from "../geometry/index.ts";
 import { changePatches, entryPatches, unmovedPatches } from "../patches/index.ts";
 import { placeAdded } from "../placement/index.ts";
-import { clearStacks } from "../room/index.ts";
+import { clearEach, clearStacks } from "../room/index.ts";
 import { graphState, isCollapse, isPoint } from "../state/index.ts";
 import type { GraphState, Point, StackEntry } from "../state/index.ts";
 
@@ -75,10 +94,12 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
     }
   }
 
-  // Making room around each stack whose box the step grew or formed, on the
-  // canvas that placing leaves, with the positions of the stacks that the
-  // step leaves without blocks. What the step adds, the blocks that it moves
-  // and the stacks without blocks that it moves stay where they are.
+  // Making room around each stack whose shape or box the step grew or formed,
+  // on the canvas that placing leaves, with the positions of the stacks that
+  // the step leaves without blocks. Where the step switches the stack style,
+  // it makes room around those stacks and every expanded stack, one at a
+  // time. What the step adds, the blocks that it moves and
+  // the stacks without blocks that it moves stay where they are.
   const points = Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry !== null && isPoint(entry) ? [[id, entry]] : [])));
   const canvas = changed(canvasOf(board, state), merged(placed, { positions: {}, points }));
   const grown = prior === undefined ? new Set<StackId>() : grownStacks(canvasOf(before, prior), canvas);
@@ -86,7 +107,20 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
     blocks: new Set([...added.blocks, ...moved]),
     stacks: new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))]),
   };
-  const room = grown.size === 0 ? NO_CHANGES : snapChanges(canvas, clearStacks(canvas, grown, kept, gapOf(state.layout.spacing)), state.layout);
+  const switched = prior !== undefined && prior.layout.stack_style !== state.layout.stack_style;
+  const expanded = (id: StackId) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
+  const gap = gapOf(state.layout.spacing);
+  const cleared = switched
+    ? clearEach(
+        canvas,
+        Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
+        kept,
+        gap,
+      )
+    : grown.size === 0
+      ? NO_CHANGES
+      : clearStacks(canvas, grown, kept, gap);
+  const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed, room);
 
   const pushed = (ids: Iterable<string>, of: ReadonlySet<string>) => [...ids].filter((id) => !of.has(id));
@@ -110,15 +144,18 @@ function movedStack(prior: GraphState | undefined, state: GraphState, stack: Sta
   return was !== undefined && now !== undefined && isPoint(was) && isPoint(now) && !samePoint(was, now);
 }
 
-// The stacks whose boxes the step grew or formed, from the canvas before the
-// step and the one after it:
-// - The step formed the box of a stack that shows a box now and showed none
-//   before, or that held blocks before and holds none now, or the other way
-//   round.
-// - The step grew the box of a stack whose blocks it changed, other than by
-//   moving them all by one distance, where the box now reaches beyond where
-//   it was. It changes them by adding or removing blocks, renaming one, or
-//   moving some of them apart from the others.
+// The stacks whose shapes or boxes the step grew or formed, from the canvas
+// before the step and the one after it:
+// - The step formed the shape or the box of a stack that shows now and
+//   showed nowhere before, or that held blocks before and holds none now, or
+//   the other way round.
+// - The step grew the shape or the box of a stack whose blocks it changed,
+//   other than by moving them all by one distance, where what the stack
+//   covers now reaches beyond what it covered before the step, or for a
+//   collapsed stack, where its box now reaches beyond where it was. It
+//   changes them by adding or removing blocks, renaming one, or moving some
+//   of them apart from the others, and it changes the stack's head by
+//   renaming the stack.
 // So the step grows no stack that moves as one, as where someone drags it or
 // the DAG makes room, and no stack that collapses or expands.
 function grownStacks(before: Canvas, after: Canvas): Set<StackId> {
@@ -128,15 +165,26 @@ function grownStacks(before: Canvas, after: Canvas): Set<StackId> {
     if (now === undefined) continue;
     const was = shownBox(before, id);
     const filled = (stack.blocks.length > 0) !== ((before.board.stacks[id]?.blocks.length ?? 0) > 0);
-    if (was === undefined || filled || (reshaped(before, after, id) && !within(now, was))) grown.add(id);
+    if (was === undefined || filled) grown.add(id);
+    else if (reshaped(before, after, id) && reaches(before, after, id, was, now)) grown.add(id);
   }
   return grown;
 }
 
-// Whether the step changed the blocks of the stack other than by moving them
-// all by one distance: which blocks it holds, the name of one, or where some
-// of them sit against the others.
+// Whether the stack now reaches beyond where it reached before the step:
+// one of the boxes that it covers beyond each box that it covered before, or
+// the box of a collapsed stack beyond its box before.
+function reaches(before: Canvas, after: Canvas, stack: StackId, was: Box, now: Box): boolean {
+  if (after.collapsed.has(stack) || before.collapsed.has(stack)) return !within(now, was);
+  const old = coveredBoxes(before, stack);
+  return coveredBoxes(after, stack).some((box) => !old.some((other) => within(box, other)));
+}
+
+// Whether the step changed the stack other than by moving its blocks all by
+// one distance: which blocks it holds, its name, which its head shows, the
+// name of one of its blocks, or where some of them sit against the others.
 function reshaped(before: Canvas, after: Canvas, stack: StackId): boolean {
+  if (before.board.stacks[stack]?.name !== after.board.stacks[stack]?.name) return true;
   const was = before.board.stacks[stack]?.blocks ?? [];
   const now = after.board.stacks[stack]?.blocks ?? [];
   if (was.length !== now.length || now.some((block) => !was.includes(block))) return true;

@@ -16,9 +16,10 @@
 //   React Flow moves the node under the pointer by its drag threshold, 5 px,
 //   more than the others where one of them is in a stack.
 // - A move changes no stack.
-//   A block that the user drops on the box of another stack stays out of
-//   that stack, and a block that the user drags out of its stack's box stays
-//   in the stack, whose box grows to hold it.
+//   A block that the user drops on the shape or the box of another stack
+//   stays out of that stack, and a block that the user drags out of its
+//   stack's shape or box stays in the stack, whose shape or box grows to hold
+//   it.
 //   A block changes its stack through a board action alone, such as Add to
 //   stack.
 

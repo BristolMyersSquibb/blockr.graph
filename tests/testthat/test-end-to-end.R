@@ -103,7 +103,7 @@ test_that("the DAG keeps where a drag moves a block once the drag ends", {
   )
 })
 
-test_that("a block dropped on another stack's box moves and joins no stack", {
+test_that("a block dropped on another stack's shape moves and joins no stack", {
 
   app <- local_example_app("stacks")
   wait_for_dag(app)
@@ -113,7 +113,7 @@ test_that("a block dropped on another stack's box moves and joins no stack", {
   drag_mouse(
     app,
     center_of(app, mark_js("head")),
-    center_of(app, stack_js("joins"))
+    shape_point(app, "cw")
   )
 
   wait_until(
@@ -123,6 +123,63 @@ test_that("a block dropped on another stack's box moves and joins no stack", {
 
   # The step that moves the block holds no change of a stack.
   expect_identical(app_stack_blocks(app, "joins"), c("bod", "cw", "joined"))
+})
+
+test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
+
+  app <- local_example_app("stacks")
+  wait_for_dag(app)
+
+  joins <- paste0(
+    "document.querySelector(",
+    "'.react-flow__node[data-id=\"s:joins\"] .blockr-graph-stack')"
+  )
+  style <- function() app$get_js(paste0(joins, ".dataset.style"))
+  expect_identical(style(), "bubble")
+
+  # Layout, on the DAG's toolbar, opens its menu, whose row Box sets the
+  # stack style.
+  click_at(
+    app,
+    center_of(
+      app,
+      "document.querySelector('.blockr-graph-toolbar [aria-label=Layout]')"
+    )
+  )
+  app$wait_for_js("document.querySelector('[role=menu]') !== null")
+  click_row(app, "Box")
+
+  wait_until(
+    function() identical(style(), "box"),
+    function() "the stack Joins to draw its box"
+  )
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "box")
+  expect_true(
+    app$get_js(
+      paste0(joins, ".querySelector('.blockr-graph-stack-shape') === null")
+    )
+  )
+  expect_identical(
+    app$get_js(paste0("getComputedStyle(", joins, ").borderTopStyle")),
+    "solid"
+  )
+
+  click_at(
+    app,
+    center_of(
+      app,
+      paste0(
+        "[...document.querySelectorAll('button')]",
+        ".find(b => b.textContent.trim() === 'Undo')"
+      )
+    )
+  )
+
+  wait_until(
+    function() identical(style(), "bubble"),
+    function() "the undo to draw the stack Joins as a shape again"
+  )
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "bubble")
 })
 
 test_that("a link drawn to a variadic block's placeholder takes a place", {
@@ -271,8 +328,9 @@ test_that("Ctrl+C and Ctrl+V paste the block near the middle, on nothing", {
   expect_identical(app_board(app)[["blocks"]][[added]][["name"]], "Dataset")
 
   # The view's middle lies in the box of the stack Joins, so the block lands
-  # at the free spot nearest the middle, whose node meets no other node, the
-  # box of a stack included.
+  # at the free spot nearest the middle, whose node meets no other node and
+  # no stack's shape. The shape takes the pointer, so the points of the
+  # pasted node that lie in it find it among the elements under them.
   expect_lte(sqrt(sum((app_position(app, added) - middle)^2)), 250)
   met <- app$get_js(
     sprintf(
@@ -282,11 +340,24 @@ test_that("Ctrl+C and Ctrl+V paste the block near the middle, on nothing", {
         ];
         const box = (n) => n.getBoundingClientRect();
         const pasted = box(nodes.find((n) => n.dataset.id === 'b:%s'));
-        return nodes.filter((n) => n.dataset.id !== 'b:%s').filter((n) => {
+        const boxed = nodes.filter((n) => n.dataset.id !== 'b:%s').filter(
+          (n) => n.querySelector('.blockr-graph-stack-shape') === null
+        ).filter((n) => {
           const r = box(n);
           return r.left < pasted.right && pasted.left < r.right &&
             r.top < pasted.bottom && pasted.top < r.bottom;
         }).map((n) => n.dataset.id);
+        const shaped = [0, 0.5, 1].flatMap((i) => [0, 0.5, 1].flatMap((j) =>
+          document.elementsFromPoint(
+            pasted.left + i * pasted.width,
+            pasted.top + j * pasted.height
+          ).flatMap((el) => {
+            const shape = el.closest('.blockr-graph-stack-shape');
+            return shape === null ? [] :
+              [shape.closest('.react-flow__node').dataset.id];
+          })
+        ));
+        return [...new Set([...boxed, ...shaped])];
       })()",
       added,
       added
@@ -394,7 +465,7 @@ test_that("under the board lock, a drag moves blocks and changes no more", {
   drag_mouse(
     app,
     center_of(app, mark_js("head")),
-    center_of(app, stack_js("joins"))
+    shape_point(app, "cw")
   )
 
   wait_until(

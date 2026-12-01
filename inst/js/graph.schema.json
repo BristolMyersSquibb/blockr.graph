@@ -158,6 +158,15 @@
           "type": "number",
           "description": "The size that positions snap to, in pixels of the canvas.",
           "exclusiveMinimum": 0
+        },
+        "stack_style": {
+          "type": "string",
+          "enum": [
+            "bubble",
+            "hull",
+            "box"
+          ],
+          "description": "How the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds each of them and bends around every block that the stack does not hold, hull draws the convex hull of them with round corners, and box draws the box around them. Each holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the bubble, the hull or the box. So switching the style moves the blocks that a stack's new bubble, hull or box covers out of it, as switching from bubble to box moves the blocks that lie in a stack's box, beside its bubble."
         }
       },
       "required": [
@@ -165,7 +174,8 @@
         "spacing",
         "placement",
         "snap",
-        "snap_size"
+        "snap_size",
+        "stack_style"
       ],
       "additionalProperties": false,
       "description": "How the DAG arranges the board. Changing the direction or the spacing through the command { \"package\": \"blockr.graph\", \"id\": \"relayout\" } lays the whole board out again."

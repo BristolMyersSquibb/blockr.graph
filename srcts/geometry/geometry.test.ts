@@ -8,20 +8,26 @@ import {
   blockBox,
   blockWidth,
   bounds,
+  boxOfBlock,
   canvasNodes,
   canvasOf,
+  coveredBoxes,
   distance,
   expandedBox,
+  headWidth,
   MARK,
   nodeChanges,
   overlaps,
+  padded,
   shownBox,
   snapChanges,
   snapPoint,
   STACK_HEIGHT,
   STACK_PADDING,
   STACK_WIDTH,
+  stackHead,
 } from "./index.ts";
+import type { Box } from "./index.ts";
 
 describe("the nominal size of a block's node", () => {
   test("is the mark's for a short name, and the name's for a longer one, up to a cap", () => {
@@ -76,6 +82,76 @@ describe("the canvas", () => {
     expect(expandedBox(canvas, "s3")).toBeUndefined();
   });
 
+  test("covers the padding around each block of an expanded stack and its head under the stack style bubble, and the box around them under box", () => {
+    expect(canvas.style).toBe("bubble");
+    const [a, b] = ["a", "b"].map((block) => boxOfBlock(canvas, block));
+    const head = stackHead(canvas, "s1");
+    if (a === undefined || b === undefined || head === undefined) throw new Error("no box");
+    expect(coveredBoxes(canvas, "s1")).toEqual([padded(a, STACK_PADDING), padded(b, STACK_PADDING), head.box]);
+    // Under box, the padding around a and b reaches from -36 to 136 across
+    // and from -46 to 46 down, and the box of the head reaches 30 px above
+    // it.
+    const boxed = { ...canvas, style: "box" } as const;
+    expect(coveredBoxes(boxed, "s1")).toEqual([{ x: 50, y: -15, w: 172, h: 122 }]);
+    expect(expandedBox(boxed, "s1")).toEqual({ x: 50, y: -15, w: 172, h: 122 });
+    expect(coveredBoxes(boxed, "s3")).toEqual([]);
+  });
+
+  test("puts the head of an expanded stack above its topmost block, of two as high the leftmost, within its padding", () => {
+    // Blocks a and b are as high, so the head sits above a, the leftmost.
+    // Its row sits on the top edge of the padding around a, 26 + 20 = 46 px
+    // above a's middle, so the row's middle lies 56 px above it. It starts
+    // 10 px within that padding, and is as wide as the name and the chevron
+    // take: 8 px, 14 px for the name's two characters, 2 px and the
+    // chevron's 20 px.
+    const head = stackHead(canvas, "s1");
+    expect(headWidth("s1")).toBe(44);
+    expect(head?.row).toEqual({ x: -36 + 10 + 22, y: -56, w: 44, h: 20 });
+    expect(head?.box).toEqual(padded(head?.row ?? { x: 0, y: 0, w: 0, h: 0 }, 10));
+    // The stack's box holds the head, which reaches 30 px above the padding.
+    expect(expandedBox(canvas, "s1")).toMatchObject({ y: -15, h: 122 });
+    expect(stackHead(canvas, "s2")).toBeUndefined();
+    expect(stackHead(canvas, "s3")).toBeUndefined();
+  });
+
+  test("puts the head of an expanded stack at the top right corner of its box under the stack style box, and above its topmost block under bubble", () => {
+    // Block p sits above block q and to its right.
+    const spec = { blocks: { p: "P", q: "Q" }, stacks: { s: ["p", "q"] }, state: { positions: { p: { x: 100, y: 0 }, q: { x: 0, y: 150 } } } };
+    const bubbled = canvasOf(boardOf(spec), stateOf(boardOf(spec)));
+    const w = headWidth("s");
+    // Under bubble, the head starts 10 px within the padding around p, which
+    // starts at 100 - 16 - 20 = 64. Under box, it ends 10 px within the box,
+    // which the padding around p ends at 136. Both rows sit on the top edge
+    // of the padding around p, 46 px above p's middle.
+    expect(stackHead(bubbled, "s")?.row).toEqual({ x: 64 + 10 + w / 2, y: -56, w, h: 20 });
+    expect(stackHead({ ...bubbled, style: "box" }, "s")?.row).toEqual({ x: 136 - 10 - w / 2, y: -56, w, h: 20 });
+  });
+
+  test("covers the hull of an expanded stack under the stack style hull with bands of boxes, which reach into the corner of an L", () => {
+    // The blocks p, q and r form an L: q below p, and r to the right of q.
+    const ell = boardOf({ blocks: { p: "P", q: "Q", r: "R" }, stacks: { s: ["p", "q", "r"] }, state: { positions: { p: { x: 0, y: 0 }, q: { x: 0, y: 300 }, r: { x: 300, y: 300 } } } });
+    const bubbled = canvasOf(ell, stateOf(ell));
+    const hulled = { ...bubbled, style: "hull" } as const;
+    const corner = { x: 150, y: 150, w: 2, h: 2 };
+    expect(coveredBoxes(bubbled, "s").some((box) => overlaps(box, corner))).toBe(false);
+    const bands = coveredBoxes(hulled, "s");
+    expect(bands.some((box) => overlaps(box, corner))).toBe(true);
+    expect(bands.every((box) => box.h <= 10)).toBe(true);
+    // The hull reaches as far as the padding around the blocks and the box
+    // of the head, as the bubble's box does, and its head sits as under
+    // bubble.
+    const edges = (box: Box | undefined) => (box === undefined ? [] : [box.x - box.w / 2, box.x + box.w / 2, box.y - box.h / 2, box.y + box.h / 2].map((v) => Math.round(v * 1e6) / 1e6));
+    expect(edges(bounds(bands))).toEqual(edges(expandedBox(bubbled, "s")));
+    expect(stackHead(hulled, "s")).toEqual(stackHead(bubbled, "s"));
+  });
+
+  test("widens the head of an expanded stack with its name, up to a cap", () => {
+    const named = { ...canvas, board: { ...board, stacks: { ...board.stacks, s1: { name: "A much longer name", blocks: ["a", "b"], color: null } } } };
+    expect(stackHead(named, "s1")?.row.w).toBe(headWidth("A much longer name"));
+    expect(headWidth("A much longer name")).toBe(8 + 18 * 7 + 2 + 20);
+    expect(headWidth("x".repeat(80))).toBe(8 + 160 + 2 + 20);
+  });
+
   test("shows each block with a position but those of collapsed stacks, then each stack shown as one box", () => {
     expect(canvasNodes(canvas).map((node) => `${node.kind}:${node.id}`)).toEqual(["block:a", "block:b", "stack:s2", "stack:s3"]);
   });
@@ -104,7 +180,7 @@ describe("the canvas", () => {
 });
 
 describe("snapping", () => {
-  const layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: true, snap_size: 20 } as const;
+  const layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: true, snap_size: 20, stack_style: "bubble" } as const;
 
   test("rounds a point to the nearest multiple of the snap size", () => {
     expect(snapPoint({ x: 29, y: -31 }, 20)).toEqual({ x: 20, y: -40 });

@@ -6,12 +6,20 @@
 // - A block is a node centred at its position, whose box holds its mark and
 //   its name below it, of the nominal size from which the DAG places blocks
 //   (../geometry). A block without a position gets no node.
-// - A stack is a group node behind its blocks: its box fits its blocks, and
-//   each of its blocks gives React Flow its position relative to the box's
-//   top left corner, as React Flow takes the position of a node with a
-//   parentId. A collapsed stack, and a stack that holds no block, is a node
-//   of the box that holds its name and the number of its blocks, and the
-//   blocks of a collapsed stack get no node.
+// - A stack is a group node behind its blocks: its box fits its blocks and
+//   its head, and each of its blocks gives React Flow its position relative
+//   to the box's top left corner, as React Flow takes the position of a node
+//   with a parentId. Under the stack styles bubble and hull, the node draws
+//   the stack's shape within the box, a bubble or a hull (../shape), which
+//   alone takes the pointer. Under box, it draws the box. A collapsed stack, and a stack that holds no
+//   block, is a node of the box that holds its name and the number of its
+//   blocks, and the blocks of a collapsed stack get no node.
+// - An expanded stack's node gives where its head sits on the canvas, as the
+//   stack style places it (../geometry): the stack's name with a chevron
+//   right after it, which is the button that collapses the stack. React
+//   Flow draws a link that ends at a block of a stack above the stack's
+//   node, so the node draws the head in a layer above the links instead
+//   (./nodes.tsx).
 // - A link is an edge from the result of the block that it comes from into
 //   the handle of the input that it feeds, or into its own handle on a
 //   variadic block. A link between a block of a collapsed stack and a block
@@ -38,8 +46,9 @@
 import type { BlockId, BlockRegistry, Board, LinkId, RegistryEntry, StackId } from "@blockr/core";
 import { Position } from "../flow/index.ts";
 import type { Edge, Node, NodeHandle } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, MARK, shownBox, stackOf } from "../geometry/index.ts";
-import type { Box, Canvas } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, MARK, NO_CHANGES, shownBox, stackHead, stackOf } from "../geometry/index.ts";
+import type { Box, Canvas, Changes } from "../geometry/index.ts";
+import { shapePath, stackShape } from "../shape/index.ts";
 import type { Layout, Point } from "../state/index.ts";
 import { blockNode, linkEdge, stackNode } from "./ids.ts";
 
@@ -121,10 +130,24 @@ export interface StackData extends Record<string, unknown> {
   readonly color: string | null;
   // The number of its blocks.
   readonly count: number;
-  // Whether it shows as a box around its blocks, as a collapsed stack, or as
-  // a stack that holds no block.
+  // Whether it shows as a shape around its blocks, as a collapsed stack, or
+  // as a stack that holds no block.
   readonly shows: "expanded" | "collapsed" | "empty";
   readonly handles: readonly HandleSpec[];
+  // The SVG path of the shape of an expanded stack, from the top left corner
+  // of its box, or "" for a stack that shows no shape.
+  readonly shape: string;
+  // Where the row of the head of an expanded stack starts on the canvas, at
+  // its top left corner, how wide the row is, and to which end of the row the
+  // head keeps, or null for a stack that shows no head. The head is as wide
+  // as its name and its chevron, which the row's width estimates, and keeps
+  // to the end of the row that the stack style gives: the right end under
+  // box, at the box's top right corner, and the left end under bubble and
+  // hull.
+  readonly head: { readonly x: number; readonly y: number; readonly width: number; readonly end: "left" | "right" } | null;
+  // How the DAG draws the stack where it shows expanded, as the layout's
+  // stack style has it.
+  readonly style: Layout["stack_style"];
 }
 
 export interface LinkData extends Record<string, unknown> {
@@ -160,6 +183,9 @@ export interface Drawing {
   // The side of a node, by the node's id, whose crowded handles spread out,
   // as while the pointer is over one of them, or null for none.
   readonly spread: { readonly node: string; readonly side: Side } | null;
+  // What the drag that goes on moves, which the shapes of stacks do not keep
+  // clear of, or nothing where no drag goes on.
+  readonly dragging?: Changes;
 }
 
 // Where a block shows: in its own node, centred at its position, or in the
@@ -180,7 +206,7 @@ interface DrawnLink {
 }
 
 export function elementsOf(drawing: Drawing): Elements {
-  const { canvas, registry, layout, selected, hovered, locked, spread } = drawing;
+  const { canvas, registry, layout, selected, hovered, locked, spread, dragging = NO_CHANGES } = drawing;
   const { board } = canvas;
   const held = stackOf(board);
   const boxes = new Map<StackId, Box>();
@@ -216,6 +242,9 @@ export function elementsOf(drawing: Drawing): Elements {
     if (box === undefined) continue;
     const shows = stack.blocks.length === 0 ? "empty" : canvas.collapsed.has(id) ? "collapsed" : "expanded";
     const handles = shows === "collapsed" ? stackHandles(box, links, stackNode(id)) : [];
+    const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
+    const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : undefined;
+    const head = shows === "expanded" ? stackHead(canvas, id)?.row : undefined;
     stackNodes.push({
       id: stackNode(id),
       type: "stack",
@@ -225,7 +254,19 @@ export function elementsOf(drawing: Drawing): Elements {
       measured: { width: box.w, height: box.h },
       handles: handles.map(nodeHandle),
       selected: selected.has(stackNode(id)),
-      data: { kind: "stack", stack: id, name: stack.name, color: stack.color, count: stack.blocks.length, shows, handles },
+      ...(shape === undefined ? {} : { style: { pointerEvents: "none" } }),
+      data: {
+        kind: "stack",
+        stack: id,
+        name: stack.name,
+        color: stack.color,
+        count: stack.blocks.length,
+        shows,
+        handles,
+        shape: shape === undefined ? "" : shapePath(shape, corner),
+        head: head === undefined ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w, end: canvas.style === "box" ? "right" : "left" },
+        style: canvas.style,
+      },
     });
   }
 

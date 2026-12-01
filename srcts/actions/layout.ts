@@ -9,10 +9,12 @@
 //   set_placement of blockr.graph.
 // - Snap to grid, which turns snapping on or off, and the snap size, in a
 //   level of its own, which both run set_snap of blockr.graph.
+// - The three stack styles, Bubble, Hull and Box, under the heading Stacks,
+//   which run set_stack_style of blockr.graph.
 //
-// It checks the current direction, spacing and placement, and Snap to grid
-// while snapping is on, as today's menu shows the current direction and
-// spacing.
+// It checks the current direction, spacing, placement and stack style, and
+// Snap to grid while snapping is on, as today's menu shows the current
+// direction and spacing.
 // A row that lays the board out again runs relayout of blockr.graph itself, as
 // one step of the user, and then has each canvas fit its view to the board,
 // as the canvas fits the view as it first mounts on a board (./noted.ts).
@@ -39,6 +41,12 @@ const SPACINGS: readonly (readonly [Layout["spacing"], string])[] = [
 const PLACEMENTS: readonly (readonly [Layout["placement"], string])[] = [
   ["repulsion", "Repulsion"],
   ["beside", "Beside"],
+];
+
+const STACK_STYLES: readonly (readonly [Layout["stack_style"], string])[] = [
+  ["bubble", "Bubble"],
+  ["hull", "Hull"],
+  ["box", "Box"],
 ];
 
 export function layoutLevel(layout: Layout, core: CoreApi): QuickLevel {
@@ -93,6 +101,15 @@ export function layoutLevel(layout: Layout, core: CoreApi): QuickLevel {
       detail: `${String(layout.snap_size)} px`,
       pick: () => snapSizeLevel(layout.snap_size, core),
     },
+    ...STACK_STYLES.map(
+      ([style, label]): QuickRow => ({
+        kind: "item",
+        heading: "Stacks",
+        label,
+        checked: layout.stack_style === style,
+        pick: () => [{ id: core.id("blockr.graph", "set_stack_style"), args: { stack_style: style } }],
+      }),
+    ),
   ];
   return { title: "Layout", rows };
 }
