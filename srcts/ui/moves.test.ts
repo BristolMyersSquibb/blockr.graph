@@ -8,7 +8,7 @@ import type { Canvas } from "../geometry/index.ts";
 import { defaultState } from "../state/index.ts";
 import type { Layout } from "../state/index.ts";
 import { boardOf, stateOf } from "../testing/index.ts";
-import { centreOf, dragMoves, joins, keyMoves, movedBy, movesBatch, NO_MOVES } from "./moves.ts";
+import { centreOf, dragMoves, keyMoves, movedBy, movesBatch, NO_MOVES } from "./moves.ts";
 
 const LAYOUT = defaultState.layout;
 const SNAPPING: Layout = { ...LAYOUT, snap: true, snap_size: 20 };
@@ -66,34 +66,21 @@ describe("a drag", () => {
     expect(moved.positions).toEqual({ c: { x: 345, y: 140 }, d: { x: 645, y: -10 } });
   });
 
-  test("joins a block that the user drops inside the box of a stack that it is not in to that stack", () => {
-    const start = canvas();
-    const s2 = shownBox(start, "s2");
-    const s1 = expandedBox(start, "s1");
-    if (s2 === undefined || s1 === undefined) throw new Error("No box");
-    // Block c lands in the box of s2, which holds no block, and block b,
-    // which s1 holds, stays in its own box.
-    const moves = { positions: { c: { x: s2.x + 5, y: s2.y }, b: { x: 0, y: 140 } }, points: {} };
-    expect([...joins(start, moves, ["b:c", "b:b"])]).toEqual([["c", "s2"]]);
-  });
-
-  test("joins the stack of the smallest box that holds the block, and nothing where a stack is dragged", () => {
+  test("ends with one batch, which moves every block and stack without blocks that moved, and changes no stack", () => {
     const start = canvas();
     const s3 = shownBox(start, "s3");
     if (s3 === undefined) throw new Error("No box");
-    const moves = { positions: { d: { x: s3.x, y: s3.y } }, points: {} };
-    expect([...joins(start, moves, ["b:d"])]).toEqual([["d", "s3"]]);
-    expect([...joins(start, { positions: { a: { x: s3.x, y: s3.y } }, points: {} }, ["s:s1"])]).toEqual([]);
-  });
-
-  test("ends with one batch: the stacks that blocks join, then every block and stack without blocks that moved", () => {
-    const start = canvas();
-    const moves = { positions: { c: { x: 600, y: 310 }, d: { x: 600, y: 0 } }, points: { s2: { x: 610, y: 300 } } };
-    expect(movesBatch(start, moves, { id }, new Map([["c", "s3"]]))).toEqual([
-      { id: { package: "blockr.core", id: "change_stack" }, args: { id: "s3", blocks: ["e", "c"] } },
+    // Block c lands in the box of s3, a stack that it is not in, and block b
+    // lands far below the box of s1, the stack that holds it.
+    // The batch changes the stack of neither.
+    const moves = {
+      positions: { b: { x: 0, y: 600 }, c: { x: s3.x, y: s3.y }, d: { x: 600, y: 0 } },
+      points: { s2: { x: 610, y: 300 } },
+    };
+    expect(movesBatch(start, moves, { id })).toEqual([
       {
         id: { package: "blockr.graph", id: "change_position" },
-        args: { positions: { c: { x: 600, y: 310 } }, stacks: { s2: { x: 610, y: 300 } } },
+        args: { positions: { b: { x: 0, y: 600 }, c: { x: s3.x, y: s3.y } }, stacks: { s2: { x: 610, y: 300 } } },
       },
     ]);
   });
