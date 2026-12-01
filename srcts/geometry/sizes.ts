@@ -52,23 +52,24 @@ export const STACK_PADDING = 20;
 export const STACK_WIDTH = 170;
 export const STACK_HEIGHT = 44;
 
-// The head of an expanded stack under the stack style shape: a row that
-// holds the stack's name and, at its right end, the button that collapses
-// the stack (../ui/nodes.tsx).
+// The head of an expanded stack: a row that holds the stack's name and,
+// right after it, the button that collapses the stack (../ui/nodes.tsx).
+// While the pointer is over the row, the DAG draws it as a pill.
 // - The row is as tall as the button, 20 px.
-// - The name is a line of semi-bold 12 px text, at least 4 px before the
-//   button. Its width comes from its length, at 7 px for a character, and it
-//   is capped at 160 px. The DAG draws a longer name cut at that width.
+// - The name is a line of semi-bold 12 px text, 8 px after the row's start
+//   and 2 px before the button. Its width comes from its length, at 7 px for
+//   a character, and it is capped at 160 px. The DAG draws a longer name cut
+//   at that width.
 // - The stack covers the row with 10 px around it.
-// - The row starts 10 px within the padding around the stack's topmost block,
-//   so that what the stack covers around the row starts where that padding
-//   starts. It reaches at least as far as 10 px short of where that padding
-//   ends (./canvas.ts). So the button starts right of where a link enters the
-//   middle of the block's mark from above, by 6 px less than half the width
-//   of the block's node, unless the name pushes it further right.
+// - The row is centred on the top edge of a box of the stack's: under the
+//   stack style box, the box around its blocks with STACK_PADDING, and under
+//   shape, that padding around its topmost block (./canvas.ts). It starts
+//   10 px within that box, so that what the stack covers around the row
+//   starts where the box starts.
 export const HEAD_HEIGHT = 20;
+const HEAD_START = 8;
+const HEAD_GAP = 2;
 const HEAD_BUTTON = 20;
-const HEAD_GAP = 4;
 const HEAD_CHARACTER = 7;
 const HEAD_NAME_MAX = 160;
 export const HEAD_MARGIN = 10;
@@ -76,7 +77,7 @@ export const HEAD_INDENT = HEAD_MARGIN;
 
 // The width of a stack's head with the stack's name.
 export function headWidth(name: string): number {
-  return HEAD_BUTTON + HEAD_GAP + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER));
+  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_BUTTON;
 }
 
 // The gap between two nodes and between two ranks, for each spacing, as

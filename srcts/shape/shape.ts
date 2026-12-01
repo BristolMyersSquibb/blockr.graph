@@ -85,7 +85,7 @@ const shapes = new Map<string, Shape>();
 export function stackShape(canvas: Canvas, stack: StackId, moving: Changes = NO_CHANGES): Shape | undefined {
   if (canvas.style === "box" || canvas.collapsed.has(stack) || canvas.points[stack] !== undefined) return undefined;
   const blocks = (canvas.board.stacks[stack]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
-  const head = headOf(blocks, canvas.board.stacks[stack]?.name ?? "");
+  const head = headOf(canvas.style, blocks, canvas.board.stacks[stack]?.name ?? "");
   if (head === undefined) return undefined;
   const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
   const around = bounds([...blocks, head.box]) ?? head.box;

@@ -42,6 +42,9 @@
 //   lays the board out again through Layout, which tells the canvas through
 //   ../actions, as the canvas cannot tell a step of relayout of blockr.graph
 //   from another step.
+// - The canvas draws the clip path that leaves the rows of the stacks' heads
+//   out of every link, so that a press on a head lands on it, wherever a
+//   link crosses it (./link.tsx).
 // - React Flow's props are set as the notes of Drawing the DAG give them:
 //   selectNodesOnDrag off, so that a drag selects nothing; edgesFocusable off,
 //   so that the first Tab reaches a block rather than every link first;
@@ -65,7 +68,7 @@ import { useGraph } from "./context.ts";
 import { elementsOf } from "./elements.ts";
 import type { Drawing, GraphEdge, GraphNode } from "./elements.ts";
 import { blockNode, objectOf } from "./ids.ts";
-import { LinkView } from "./link.tsx";
+import { keptRegion, LinkView } from "./link.tsx";
 import { canvasDrop, linkDrop } from "./links.ts";
 import { centreOf, dragMoves, joins, keyMoves, movesBatch, NO_MOVES } from "./moves.ts";
 import { BlockNodeView, StackNodeView } from "./nodes.tsx";
@@ -111,7 +114,7 @@ export interface CanvasProps {
 }
 
 export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): ReactElement {
-  const { core, plugin, actions } = useGraph();
+  const { core, plugin, actions, clip } = useGraph();
   const board = useBoard(core);
   const selection = useSyncExternalStore(
     useCallback((notify: () => void) => core.selection.subscribe(notify), [core]),
@@ -140,7 +143,7 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
   const base = useMemo(() => canvasOf(board, state), [board, state]);
   const canvas = useMemo(() => changed(base, moves), [base, moves]);
   const selected = useMemo(() => selectedIds(selection), [selection]);
-  const { nodes, edges } = useMemo(
+  const { nodes, edges, heads } = useMemo(
     () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread, dragging: dragged }),
     [canvas, registry, layout, selected, hovered, locked, spread, dragged],
   );
@@ -452,7 +455,13 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
       edgesFocusable={false}
       edgesReconnectable={false}
       deleteKeyCode={null}
-    />
+    >
+      <svg className="blockr-graph-clip" aria-hidden="true">
+        <clipPath id={clip} clipPathUnits="userSpaceOnUse">
+          <path d={keptRegion(heads)} clipRule="evenodd" />
+        </clipPath>
+      </svg>
+    </ReactFlow>
   );
 }
 

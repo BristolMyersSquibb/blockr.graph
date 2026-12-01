@@ -20,12 +20,18 @@ test("loads dagre once", async () => {
 });
 
 describe.each(["compact", "normal", "loose"] as const)("a layout with the spacing %s", (spacing) => {
-  test.each(["TB", "LR"] as const)("keeps each stack's box one gap from other nodes and boxes, laid out %s", (direction) => {
+  test.each([
+    { direction: "TB", style: "shape" },
+    { direction: "TB", style: "box" },
+    { direction: "LR", style: "shape" },
+    { direction: "LR", style: "box" },
+  ] as const)("keeps each stack's box one gap from other nodes and boxes, laid out $direction under the stack style $style", ({ direction, style }) => {
     const settings = { direction, spacing };
     const gap = gapOf(spacing);
     const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
     const first = layOut(dagre, canvasOf(plain, stateOf(plain)), settings);
-    const board = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+    const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+    const board = withState(stacked, { layout: { ...stateOf(stacked).layout, stack_style: style } });
     const canvas = canvasOf(board, stateOf(board));
     const laid = changed(canvas, layOut(dagre, canvas, settings));
 

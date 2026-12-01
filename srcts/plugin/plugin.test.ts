@@ -149,7 +149,7 @@ describe("making room around the stacks that a step grows or forms", () => {
     state: { positions: { iris: at(0, 0), head: at(0, 150), bound: at(0, 300), bod: at(300, 0), cw: at(450, 0), joined: at(375, 150) } },
   };
 
-  test("makes room around every expanded stack where the step switches the stack style from shape to box, and around none where it switches back", () => {
+  test("makes room around every expanded stack where the step switches the stack style from shape to box", () => {
     // Block c sits in the corner of the box of the stack s, a gap from the
     // padding around each of its blocks, so beside its shape.
     const shaped = boardOf({ blocks: { a: "A", b: "B", c: "C" }, stacks: { s: ["a", "b"] }, state: { positions: { a: at(0, 0), b: at(300, 300), c: at(300, 0) } } });
@@ -159,7 +159,30 @@ describe("making room around the stacks that a step grows or forms", () => {
     expect(patches.map((patch) => patch.path)).toEqual([path("positions", "c")]);
     const after = patched(boxed, patches);
     expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    // Switching back moves nothing, since the shape of s lies within its box.
     expect(afterStep(shaped, boxed, GRAPH)).toEqual([]);
+  });
+
+  test("makes room around a stack whose head moves over a block, where the step switches the stack style from box to shape", () => {
+    // Block p of the stack s sits above block q and to its right. Under box,
+    // the head starts at the box's top left corner, and its box ends 140 px
+    // right of q's middle, 144 px short of block x. Under shape, the head
+    // starts above p instead, and its box ends 240 px right of q's middle,
+    // within the gap of x.
+    const spec: BoardSpec = {
+      blocks: { p: "P", q: "Q", x: "X" },
+      stacks: { s: ["p", "q"] },
+      state: { positions: { p: at(100, 0), q: at(0, 150), x: at(300, -46) } },
+    };
+    const plain = boardOf(spec);
+    const named = { ...plain, stacks: { s: { name: "A much longer name", blocks: ["p", "q"], color: null } } };
+    const boxed = withState(named, { layout: { ...stateOf(named).layout, stack_style: "box" } });
+    expect(intruders(canvasOf(boxed, stateOf(boxed)), gap - 0.5)).toEqual([]);
+    const shaped = withState(boxed, { layout: { ...stateOf(boxed).layout, stack_style: "shape" } });
+    expect(intruders(canvasOf(shaped, stateOf(shaped)), gap - 0.5)).toEqual([["block:x", "s"]]);
+    const after = stepped(shaped, boxed);
+    expect(intruders(canvasOf(after, stateOf(after)), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["p", "q"])).toEqual([at(100, 0), at(0, 150)]);
   });
 
   test("makes room around a stack whose head a rename widens over a block", () => {

@@ -15,13 +15,13 @@
 //    formed, whatever the placement, so that no block that a stack does not
 //    hold lies in what the stack covers, nor within the gap of it, and no
 //    two stacks come that close to each other (clearStacks() in ../room).
-//    A step that switches the stack style from shape to box makes room
-//    around every expanded stack in the same way, since a stack's box
-//    covers more than the padding around its blocks. It makes room around
-//    one stack at a time, in the order that the board holds them, so that a
-//    stack that lies in the box of another moves out of it. A step that
-//    switches the style to shape moves nothing for it, since a stack then
-//    covers less.
+//    A step that switches the stack style makes room around every expanded
+//    stack in the same way, since what a stack covers changes: its box
+//    covers more than the padding around its blocks, and its head sits at
+//    the box's top left corner under box, but above its topmost block under
+//    shape. It makes room around one stack at a time, in the order that the
+//    board holds them, so that a stack that lies in the box of another moves
+//    out of it.
 // 4. It drops each block and stack that making room moves from what
 //    collapses moved, so that no expand puts it back.
 // 5. It drops the entry of each stack that holds a block and has a position.
@@ -96,9 +96,9 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
 
   // Making room around each stack whose shape or box the step grew or formed,
   // on the canvas that placing leaves, with the positions of the stacks that
-  // the step leaves without blocks. Where the step switches the stack style
-  // from shape to box, it makes room around those stacks and every expanded
-  // stack, one at a time. What the step adds, the blocks that it moves and
+  // the step leaves without blocks. Where the step switches the stack style,
+  // it makes room around those stacks and every expanded stack, one at a
+  // time. What the step adds, the blocks that it moves and
   // the stacks without blocks that it moves stay where they are.
   const points = Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry !== null && isPoint(entry) ? [[id, entry]] : [])));
   const canvas = changed(canvasOf(board, state), merged(placed, { positions: {}, points }));
@@ -107,10 +107,10 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
     blocks: new Set([...added.blocks, ...moved]),
     stacks: new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))]),
   };
-  const boxed = prior?.layout.stack_style === "shape" && state.layout.stack_style === "box";
+  const switched = prior !== undefined && prior.layout.stack_style !== state.layout.stack_style;
   const expanded = (id: StackId) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
   const gap = gapOf(state.layout.spacing);
-  const cleared = boxed
+  const cleared = switched
     ? clearEach(
         canvas,
         Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
@@ -181,9 +181,8 @@ function reaches(before: Canvas, after: Canvas, stack: StackId, was: Box, now: B
 }
 
 // Whether the step changed the stack other than by moving its blocks all by
-// one distance: which blocks it holds, its name, which its head shows under
-// the stack style shape, the name of one of its blocks, or where some of
-// them sit against the others.
+// one distance: which blocks it holds, its name, which its head shows, the
+// name of one of its blocks, or where some of them sit against the others.
 function reshaped(before: Canvas, after: Canvas, stack: StackId): boolean {
   if (before.board.stacks[stack]?.name !== after.board.stacks[stack]?.name) return true;
   const was = before.board.stacks[stack]?.blocks ?? [];

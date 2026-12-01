@@ -61,10 +61,11 @@ describe("what lands near a point", () => {
       stacks: { s: ["a", "b"] },
       state: { positions: { a: { x: 0, y: 0 }, b: { x: 400, y: 0 } }, layout: { ...defaultState.layout, stack_style: "box" } },
     };
-    // The stack's box spans its blocks with 20 px around them, 92 px tall, so
-    // the node clears it 46 + 26 + 70 = 142 px above its middle, which the
-    // grid rounds up to 150.
-    expect(landing(stacked, { x: 200, y: 0 })).toEqual({ x: 0, y: -150 });
+    // The stack's box spans its blocks with 20 px around them, and its head
+    // above them, from 66 px above their middles to 46 px below. So the node
+    // clears it 46 + 26 + 70 = 142 px below its middle, which the grid rounds
+    // up to 150, nearer than the 162 px above it.
+    expect(landing(stacked, { x: 200, y: 0 })).toEqual({ x: 0, y: 150 });
   });
 
   test("keeps the gap with every box of what lands, which moves as one", () => {

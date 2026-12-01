@@ -23,7 +23,7 @@
 //   (../shape). Those nodes move by one distance (./project.ts). So the nodes
 //   around the stack keep the gap from the padding around its blocks and
 //   from its head, rather than from its box.
-// - Under box, it is one node of its box.
+// - Under box, it is one node of its box, which holds its head.
 // The blocks of an expanded stack that holds a block that the step adds
 // move one by one instead, as blocks in no stack do, so that they make room
 // for it.
@@ -177,9 +177,9 @@ function pushing(canvas: Canvas, nodes: readonly RoomNode[], push: (node: RoomNo
 }
 
 // A node that making room moves: a node that the DAG shows, the box of an
-// expanded stack under the stack style box, or under shape the box of a
-// block of an expanded stack that moves as one, with the padding, where
-// `asOne` holds, or the box of the stack's head.
+// expanded stack under the stack style box, with its head, or under shape
+// the box of a block of an expanded stack that moves as one, with the
+// padding, where `asOne` holds, or the box of the stack's head.
 type RoomNode = (CanvasNode & { readonly asOne: boolean }) | HeadNode;
 
 // The head of an expanded stack under the stack style shape, which moves as
@@ -205,10 +205,11 @@ function asStack(node: RoomNode): StackId | null {
 // no block as one node of its box, and each expanded stack as the stack
 // style has it. Under shape, each block of the stack is a node of the
 // block's box with the padding, and its head a node of its box, and those
-// nodes move as one. Under box, the stack is one node of its box. An
-// expanded stack that `split` names gives its blocks as nodes of their own
-// instead, as the DAG shows them, which move one by one, and its head no
-// node, since the DAG places the head anew once they have moved.
+// nodes move as one. Under box, the stack is one node of its box, which
+// holds its head. An expanded stack that `split` names gives its blocks as
+// nodes of their own instead, as the DAG shows them, which move one by one,
+// and its head no node, since the DAG places the head anew once they have
+// moved.
 function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): RoomNode[] {
   const whole = (stack: StackId) => canvas.style === "box" && !split.has(stack);
   const blocks = canvasNodes(canvas).flatMap((node): RoomNode[] => {
@@ -217,7 +218,7 @@ function roomNodes(canvas: Canvas, split: ReadonlySet<StackId> = new Set()): Roo
     return whole(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
   });
   const heads = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {
-    const head = split.has(stack) ? undefined : stackHead(canvas, stack);
+    const head = canvas.style === "box" || split.has(stack) ? undefined : stackHead(canvas, stack);
     return head === undefined ? [] : [{ kind: "head", id: stack, box: head.box, stack, asOne: true }];
   });
   const stacks = Object.keys(canvas.board.stacks).flatMap((stack): RoomNode[] => {

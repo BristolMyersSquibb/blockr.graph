@@ -35,7 +35,7 @@
 
 import type { CoreApi, LinkId, PluginClassId } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { notePasted, PASTE } from "../actions/index.ts";
 import { ReactFlowProvider, useReactFlow } from "../flow/index.ts";
@@ -146,6 +146,7 @@ function GraphFrame({ core, plugin }: { core: CoreApi; plugin: PluginClassId }):
     });
   }, [actions, core]);
 
+  const clip = `blockr-graph-heads-${useId().replace(/[^\w-]/g, "")}`;
   const graph = useMemo<Graph>(
     () => ({
       core,
@@ -163,8 +164,9 @@ function GraphFrame({ core, plugin }: { core: CoreApi; plugin: PluginClassId }):
         }, FOLD);
       },
       actions,
+      clip,
     }),
-    [actions, core, plugin],
+    [actions, clip, core, plugin],
   );
   const board = useBoard(core);
   const empty = Object.keys(board.blocks).length === 0;

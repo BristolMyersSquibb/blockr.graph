@@ -20,11 +20,12 @@
 // dagre gives the cluster and keeps one gap from the nodes and the boxes
 // beside it, so the spacing needs no tuning around a padding that dagre does
 // not know.
-// Under the stack style shape, the head of each expanded stack lies above
-// the padding around its topmost block, where dagre leaves less room than
-// the gap, since it knows nothing of the head. So once dagre has laid the
-// board out, the DAG makes room around each expanded stack in turn, in the
-// order that the board holds them (../room).
+// The head of each expanded stack lies on the top edge of the padding,
+// around its topmost block under the stack style shape and around all its
+// blocks under box, and reaches above that padding, where dagre leaves less
+// room than the gap, since it knows nothing of the head. So once dagre has
+// laid the board out, the DAG makes room around each expanded stack in turn,
+// in the order that the board holds them (../room).
 
 import type { BlockId, StackId } from "@blockr/core";
 import type { EdgeLabel, GraphLabel, NodeLabel } from "@dagrejs/dagre";
@@ -97,7 +98,6 @@ export function layOut(dagre: Dagre, canvas: Canvas, settings: Settings): Change
     }
   }
   const laid = { positions, points };
-  if (canvas.style !== "shape") return laid;
   const expanded = Object.entries(board.stacks).flatMap(([id, stack]) => (stack.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []));
   return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: new Set(), stacks: new Set() }, gap));
 }
