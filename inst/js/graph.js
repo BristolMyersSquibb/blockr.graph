@@ -543,13 +543,13 @@ var STACK_HEIGHT = 44;
 var HEAD_HEIGHT = 20;
 var HEAD_START = 8;
 var HEAD_GAP = 2;
-var HEAD_BUTTON = 20;
+var HEAD_CHEVRON = 20;
 var HEAD_CHARACTER = 7;
 var HEAD_NAME_MAX = 160;
 var HEAD_MARGIN = 10;
 var HEAD_INDENT = HEAD_MARGIN;
 function headWidth(name) {
-  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_BUTTON;
+  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_CHEVRON;
 }
 var GAPS = { compact: 50, normal: 70, loose: 100 };
 function gapOf(spacing) {
@@ -2843,6 +2843,7 @@ function Tip({ label, children }) {
 // srcts/ui/nodes.tsx
 import { Fragment, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var UNCATEGORIZED = "uncategorized";
+var DOUBLE_CLICK = 500;
 function categoryOf(entry) {
   return entry === void 0 || entry.category === "" ? UNCATEGORIZED : entry.category;
 }
@@ -2932,18 +2933,10 @@ function DrawnStack({ data, selected }) {
   const { core } = useGraph();
   const color = data.color ?? "var(--bk-color-border)";
   const count = `${String(data.count)} ${data.count === 1 ? "block" : "blocks"}`;
-  const collapse2 = data.shows === "empty" ? null : /* @__PURE__ */ jsx3(
-    Button,
-    {
-      variant: "quiet",
-      className: "blockr-graph-collapse nodrag",
-      "aria-label": data.shows === "collapsed" ? `Expand ${data.name}` : `Collapse ${data.name}`,
-      onPress: () => {
-        void core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: data.stack, collapsed: data.shows !== "collapsed" });
-      },
-      children: /* @__PURE__ */ jsx3(Chevron, { collapsed: data.shows === "collapsed" })
-    }
-  );
+  const toggle = (target) => {
+    dropDoubleClick(target.closest(".react-flow") ?? target.ownerDocument);
+    void core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: data.stack, collapsed: data.shows !== "collapsed" });
+  };
   return /* @__PURE__ */ jsx3(
     "div",
     {
@@ -2954,16 +2947,39 @@ function DrawnStack({ data, selected }) {
       style: { "--blockr-graph-stack-color": color },
       children: data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment, { children: [
         data.shape === "" ? null : /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
-        data.head === null ? null : /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-head", style: { left: data.head.x, top: data.head.y, maxWidth: data.head.width }, children: [
-          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
-          collapse2
-        ] })
+        data.head === null ? null : /* @__PURE__ */ jsxs3(
+          Button,
+          {
+            variant: "quiet",
+            className: "blockr-graph-stack-head nodrag",
+            style: { left: data.head.x, top: data.head.y, maxWidth: data.head.width },
+            "aria-label": `Collapse ${data.name}`,
+            onPress: (event) => {
+              toggle(event.target);
+            },
+            children: [
+              /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
+              /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-chevron", children: /* @__PURE__ */ jsx3(Chevron, { collapsed: false }) })
+            ]
+          }
+        )
       ] }) : /* @__PURE__ */ jsxs3(Fragment, { children: [
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-title", children: [
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-label", children: data.name }),
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-count", children: count })
         ] }),
-        collapse2,
+        data.shows === "empty" ? null : /* @__PURE__ */ jsx3(
+          Button,
+          {
+            variant: "quiet",
+            className: "blockr-graph-collapse nodrag",
+            "aria-label": `Expand ${data.name}`,
+            onPress: (event) => {
+              toggle(event.target);
+            },
+            children: /* @__PURE__ */ jsx3(Chevron, { collapsed: true })
+          }
+        ),
         data.handles.map((handle) => /* @__PURE__ */ jsx3(
           Handle,
           {
@@ -2979,6 +2995,16 @@ function DrawnStack({ data, selected }) {
       ] })
     }
   );
+}
+function dropDoubleClick(root) {
+  const drop = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  root.addEventListener("dblclick", drop, { capture: true, once: true });
+  setTimeout(() => {
+    root.removeEventListener("dblclick", drop, { capture: true });
+  }, DOUBLE_CLICK);
 }
 function Chevron({ collapsed }) {
   return /* @__PURE__ */ jsx3("svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true", "data-collapsed": collapsed ? "" : void 0, children: /* @__PURE__ */ jsx3("path", { d: "M3 4.5 L6 7.5 L9 4.5", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" }) });

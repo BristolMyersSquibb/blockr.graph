@@ -5,9 +5,9 @@
 //
 // - A block's node is its mark with its name below it, centred at the
 //   block's position.
-// - An expanded stack has a head: the row with the stack's name and the
-//   button that collapses the stack, at the top of the stack, which the
-//   stack covers.
+// - An expanded stack has a head: the row with the stack's name and a
+//   chevron, which is the button that collapses the stack, at the top of the
+//   stack, which the stack covers.
 // - How the DAG draws an expanded stack depends on the layout's stack_style.
 //   Under box, it draws the stack's box, which fits its blocks with
 //   STACK_PADDING around them and its head, which sits at the box's top left
@@ -98,8 +98,8 @@ export function expandedBox(canvas: Canvas, stack: StackId): Box | undefined {
 }
 
 // The head of an expanded stack, from the boxes of its blocks and its name:
-// the row with the stack's name and the button that collapses the stack
-// (./sizes.ts).
+// the row with the stack's name and a chevron, which is the button that
+// collapses the stack (./sizes.ts).
 // - Its `row` is where the DAG draws the head. It is centred on the top edge
 //   of the box that the head sits on: under the stack style box, the box
 //   around the blocks with STACK_PADDING, and under shape, that padding

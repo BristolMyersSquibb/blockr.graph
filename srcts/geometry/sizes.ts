@@ -53,13 +53,14 @@ export const STACK_WIDTH = 170;
 export const STACK_HEIGHT = 44;
 
 // The head of an expanded stack: a row that holds the stack's name and,
-// right after it, the button that collapses the stack (../ui/nodes.tsx).
-// While the pointer is over the row, the DAG draws it as a pill.
-// - The row is as tall as the button, 20 px.
+// right after it, a chevron. The whole row is the button that collapses the
+// stack (../ui/nodes.tsx). While the pointer is over the row, the DAG draws
+// it as a pill.
+// - The row is as tall as the chevron's box, 20 px, which is as wide.
 // - The name is a line of semi-bold 12 px text, 8 px after the row's start
-//   and 2 px before the button. Its width comes from its length, at 7 px for
-//   a character, and it is capped at 160 px. The DAG draws a longer name cut
-//   at that width.
+//   and 2 px before the chevron's box. Its width comes from its length, at
+//   7 px for a character, and it is capped at 160 px. The DAG draws a longer
+//   name cut at that width.
 // - The stack covers the row with 10 px around it.
 // - The row is centred on the top edge of a box of the stack's: under the
 //   stack style box, the box around its blocks with STACK_PADDING, and under
@@ -69,7 +70,7 @@ export const STACK_HEIGHT = 44;
 export const HEAD_HEIGHT = 20;
 const HEAD_START = 8;
 const HEAD_GAP = 2;
-const HEAD_BUTTON = 20;
+const HEAD_CHEVRON = 20;
 const HEAD_CHARACTER = 7;
 const HEAD_NAME_MAX = 160;
 export const HEAD_MARGIN = 10;
@@ -77,7 +78,7 @@ export const HEAD_INDENT = HEAD_MARGIN;
 
 // The width of a stack's head with the stack's name.
 export function headWidth(name: string): number {
-  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_BUTTON;
+  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_CHEVRON;
 }
 
 // The gap between two nodes and between two ranks, for each spacing, as

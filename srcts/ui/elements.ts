@@ -10,8 +10,9 @@
 //   its head, and each of its blocks gives React Flow its position relative
 //   to the box's top left corner, as React Flow takes the position of a node
 //   with a parentId. The node draws the stack's head where the stack style
-//   places it (../geometry): the stack's name, and right after it the button
-//   that collapses the stack. Under the stack style shape, the node draws
+//   places it (../geometry): the stack's name with a chevron right after it,
+//   which is the button that collapses the stack. Under the stack style
+//   shape, the node draws
 //   the stack's shape within the box (../shape), which alone takes the
 //   pointer, with the head. Under box, it draws the box. A collapsed stack,
 //   and a stack that holds no block, is a node of the box that holds its

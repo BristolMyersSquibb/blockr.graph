@@ -271,13 +271,27 @@ describe("a stack", () => {
     });
   });
 
-  test("collapses through the button on its box", async () => {
+  test("collapses through a press on its head, which holds its name", async () => {
     const { el, core } = await mounted();
+    expect(button(el, "Collapse Input").textContent).toBe("Input");
     await pointerPress(button(el, "Collapse Input"));
     await vi.waitFor(() => {
       expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
     });
     expect(button(el, "Expand Input")).toBeDefined();
+  });
+
+  test("drops the double click that a press on its head starts, whose second click lands on its collapsed box", async () => {
+    const { el, core } = await mounted();
+    await pointerPress(button(el, "Collapse Input"));
+    await vi.waitFor(() => {
+      expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
+    });
+    await act(async () => {
+      nodeOf(el, "s:s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
   });
 });
 
