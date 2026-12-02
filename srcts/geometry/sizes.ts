@@ -4,15 +4,15 @@
 // They read nothing on the page, so that the same board gives the same
 // positions wherever the DAG runs.
 //
-// A block's node is its mark, 32 px across, as today's node is, with the
-// block's name below it, as G6 draws today's label.
+// A block's node is its block icon, 32 px across, as today's node is, with
+// the block's name below it, as G6 draws today's label.
 // A block's position is the centre of its node, as a stack's position is
 // the centre of its box.
 // Laying out and making room both work on centres, and React Flow places a
 // node by its centre with nodeOrigin [0.5, 0.5], so no position needs
 // converting.
-// The name is a line of 12 px text 4 px below the mark, with 5 px on either
-// side, as today's label is.
+// The name is a line of 12 px text 4 px below the block icon, with 5 px on
+// either side, as today's label is.
 // Its width comes from its length, at 6.2 px for a character, which is what
 // the spike that checked making room took. The length counts the name's
 // UTF-16 code units, which every browser counts alike.
@@ -22,10 +22,10 @@
 
 import type { Layout } from "../state/index.ts";
 
-// The width and the height of a block's mark.
-export const MARK = 32;
+// The width and the height of the block icon on a block's node.
+export const BLOCK_ICON = 32;
 
-// How far below the mark the name starts, and how tall its line is.
+// How far below the block icon the name starts, and how tall its line is.
 const NAME_OFFSET = 4;
 const NAME_HEIGHT = 16;
 
@@ -36,7 +36,7 @@ const NAME_PADDING = 5;
 const NAME_MAX = 160;
 
 // The height of a block's node with its name.
-export const BLOCK_HEIGHT = MARK + NAME_OFFSET + NAME_HEIGHT;
+export const BLOCK_HEIGHT = BLOCK_ICON + NAME_OFFSET + NAME_HEIGHT;
 
 // The room that a stack's shape keeps around each of its blocks, and that
 // its box keeps around them all: 20 px, dagre's default edgesep.
@@ -94,9 +94,9 @@ export function gapOf(spacing: Layout["spacing"]): number {
   return GAPS[spacing];
 }
 
-// The width of a block's node with its name: the name's, or the mark's
+// The width of a block's node with its name: the name's, or the block icon's
 // where the name is narrower.
 export function blockWidth(name: string): number {
   const text = name.length * CHARACTER + 2 * NAME_PADDING;
-  return Math.min(NAME_MAX, Math.max(MARK, Math.round(text)));
+  return Math.min(NAME_MAX, Math.max(BLOCK_ICON, Math.round(text)));
 }

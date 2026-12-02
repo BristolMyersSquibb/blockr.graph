@@ -3,7 +3,7 @@
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.1#placing-added-blocks).
 // The boards here are laid out from top to bottom with the normal spacing,
 // whose gap is 70 px, and every block's name is one letter, so every node is
-// the mark's 32 px across and 52 px tall with its name.
+// the block icon's 32 px across and 52 px tall with its name.
 
 import type { BlockId, StackId } from "@blockr/core";
 import { describe, expect, test } from "vitest";

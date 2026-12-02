@@ -107,7 +107,7 @@
   height: 100%;
 }
 
-.blockr-graph-mark-frame {
+.blockr-graph-block-icon-frame {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -116,15 +116,15 @@
 }
 
 /*
- * A selected block shows a ring around its mark, in the colour of what is
- * selected, and so does the block that has the keyboard's focus, in the
+ * A selected block shows a ring around its block icon, in the colour of what
+ * is selected, and so does the block that has the keyboard's focus, in the
  * colour of the focus ring.
  */
-.blockr-graph-block[data-selected] .blockr-graph-mark-frame {
+.blockr-graph-block[data-selected] .blockr-graph-block-icon-frame {
   box-shadow: 0 0 0 2px var(--bk-color-card), 0 0 0 4px var(--bk-color-primary);
 }
 
-.react-flow__node:focus-visible .blockr-graph-mark-frame {
+.react-flow__node:focus-visible .blockr-graph-block-icon-frame {
   box-shadow: 0 0 0 2px var(--bk-color-card), 0 0 0 4px var(--bk-color-ring);
 }
 
@@ -133,8 +133,8 @@
 }
 
 /*
- * The name, centred below the mark, as wide as it is, and cut at 160px, the
- * widest that the DAG takes a node to be as it places blocks.
+ * The name, centred below the block icon, as wide as it is, and cut at 160px,
+ * the widest that the DAG takes a node to be as it places blocks.
  */
 .blockr-graph-name {
   position: absolute;

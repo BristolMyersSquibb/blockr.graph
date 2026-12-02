@@ -24,5 +24,5 @@ export {
   stackOf,
 } from "./canvas.ts";
 export type { Canvas, CanvasNode, Changes, Head } from "./canvas.ts";
-export { BLOCK_HEIGHT, blockWidth, gapOf, HEAD_MARGIN, headWidth, MARK, STACK_HEIGHT, STACK_PADDING, STACK_WIDTH } from "./sizes.ts";
+export { BLOCK_HEIGHT, BLOCK_ICON, blockWidth, gapOf, HEAD_MARGIN, headWidth, STACK_HEIGHT, STACK_PADDING, STACK_WIDTH } from "./sizes.ts";
 export { snapChanges, snapPoint } from "./snap.ts";

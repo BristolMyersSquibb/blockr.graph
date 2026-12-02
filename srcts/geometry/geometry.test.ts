@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import { boardOf, stateOf } from "../testing/index.ts";
 import {
   BLOCK_HEIGHT,
+  BLOCK_ICON,
   blockBox,
   blockWidth,
   bounds,
@@ -15,7 +16,6 @@ import {
   distance,
   expandedBox,
   headWidth,
-  MARK,
   nodeChanges,
   overlaps,
   padded,
@@ -30,8 +30,8 @@ import {
 import type { Box } from "./index.ts";
 
 describe("the nominal size of a block's node", () => {
-  test("is the mark's for a short name, and the name's for a longer one, up to a cap", () => {
-    expect(blockWidth("ab")).toBe(MARK);
+  test("is the block icon's for a short name, and the name's for a longer one, up to a cap", () => {
+    expect(blockWidth("ab")).toBe(BLOCK_ICON);
     expect(blockWidth("Filter rows")).toBe(Math.round(11 * 6.2 + 10));
     expect(blockWidth("x".repeat(80))).toBe(160);
     expect(BLOCK_HEIGHT).toBe(52);
@@ -75,7 +75,7 @@ describe("the canvas", () => {
 
   test("boxes a stack around its blocks, and a collapsed one or one without blocks at its size", () => {
     const box = expandedBox(canvas, "s1");
-    expect(box?.w).toBe(100 + MARK + 2 * STACK_PADDING);
+    expect(box?.w).toBe(100 + BLOCK_ICON + 2 * STACK_PADDING);
     expect(shownBox(canvas, "s1")).toEqual(box);
     expect(shownBox(canvas, "s2")).toMatchObject({ x: 300, w: STACK_WIDTH, h: STACK_HEIGHT });
     expect(shownBox(canvas, "s3")).toEqual({ x: 500, y: 0, w: STACK_WIDTH, h: STACK_HEIGHT });

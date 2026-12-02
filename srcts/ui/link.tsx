@@ -2,8 +2,8 @@
 // the handle of the input that it feeds, with an arrow at its end, as today's
 // link has, and the input's name on the curve while the pointer is over it
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#links).
-// Its handles sit on the sides of the two marks that face each other
-// (./elements.ts), so the curve leaves and enters the marks there.
+// Its handles sit on the sides of the two block icons that face each other
+// (./elements.ts), so the curve leaves and enters the block icons there.
 // The curve ends at the arrow's base, and the arrow's tip meets the handle,
 // so that the curve's stroke shows nowhere under the tip.
 

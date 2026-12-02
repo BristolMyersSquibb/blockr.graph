@@ -5,7 +5,7 @@ import type { BlockRegistry, Board, RegistryEntry, RegistryId } from "@blockr/co
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { Position } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, headWidth, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, BLOCK_ICON, blockWidth, canvasOf, changed, expandedBox, headWidth, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
 import { shapePath, stackShape } from "../shape/index.ts";
 import { defaultState, GRAPH } from "../state/index.ts";
 import type { GraphState, Layout } from "../state/index.ts";
@@ -109,7 +109,7 @@ function classed(
 }
 
 describe("a block's node", () => {
-  test("is centred at the block's position, with the nominal size of its mark and its name", () => {
+  test("is centred at the block's position, with the nominal size of its block icon and its name", () => {
     const board = boardOf({ blocks: { a: "Dataset" }, state: { positions: { a: { x: 100, y: 50 } } } });
     const a = blockNode(drawn(board).nodes, "a");
     expect(a.position).toEqual({ x: 100, y: 50 });
@@ -158,7 +158,7 @@ describe("a block's node", () => {
 describe("a handle", () => {
   const below = (x: number, y: number) => classed({ a: DATASET, b: HEAD }, { ab: { from: "a", to: "b", input: "data" } }, { a: { x: 0, y: 0 }, b: { x, y } });
 
-  test("sits on the side of the mark that faces the block at the other end of its link", () => {
+  test("sits on the side of the block icon that faces the block at the other end of its link", () => {
     const { nodes, edges } = drawn(below(0, 150));
     expect(blockNode(nodes, "a").data.handles.map((each) => [each.id, each.side])).toEqual([["out-bottom", "bottom"]]);
     expect(blockNode(nodes, "b").data.handles.map((each) => [each.id, each.side])).toEqual([
@@ -203,15 +203,15 @@ describe("a handle", () => {
     ]);
   });
 
-  test("sits on the mark's edges, and below the name on the bottom", () => {
+  test("sits on the block icon's edges, and below the name on the bottom", () => {
     const { nodes } = drawn(below(0, 150));
     const b = blockNode(nodes, "b");
     expect(middle(handle(b, "in:data#ab"))).toEqual({ x: (b.width ?? 0) / 2, y: 0 });
     expect(middle(handle(b, "out-bottom"))).toEqual({ x: (b.width ?? 0) / 2, y: BLOCK_HEIGHT });
     const lr = blockNode(drawn(classed({ a: HEAD }, {}, { a: { x: 0, y: 0 } }, { direction: "LR" })).nodes, "a");
-    const lrLeft = ((lr.width ?? 0) - MARK) / 2;
-    expect(middle(handle(lr, "in:data"))).toEqual({ x: lrLeft, y: MARK / 2 });
-    expect(middle(handle(lr, "out-right"))).toEqual({ x: lrLeft + MARK, y: MARK / 2 });
+    const lrLeft = ((lr.width ?? 0) - BLOCK_ICON) / 2;
+    expect(middle(handle(lr, "in:data"))).toEqual({ x: lrLeft, y: BLOCK_ICON / 2 });
+    expect(middle(handle(lr, "out-right"))).toEqual({ x: lrLeft + BLOCK_ICON, y: BLOCK_ICON / 2 });
   });
 
   test("gives React Flow where it sits, with the side and the size", () => {
@@ -263,68 +263,69 @@ describe("a handle", () => {
     return classed(blocks, all, positions);
   };
 
-  // The middles of a side's handles, along the side, relative to the mark's
-  // left or top edge.
+  // The middles of a side's handles, along the side, relative to the left or
+  // top edge of the block icon.
   const along = (node: BlockNode, side: string) => {
-    const left = ((node.width ?? 0) - MARK) / 2;
+    const left = ((node.width ?? 0) - BLOCK_ICON) / 2;
     return node.data.handles
       .filter((each) => each.side === side)
       .map((each) => (side === "top" || side === "bottom" ? middle(each).x - left : middle(each).y));
   };
 
-  test("sit 12 px apart on the mark's side where they fit there, and crowd it where they do not", () => {
+  test("sit 12 px apart on the block icon's side where they fit there, and crowd it where they do not", () => {
     // Two links and the placeholder of the next place fit on top.
     const three = blockNode(drawn(variadic(2, "above")).nodes, "t");
     expect(along(three, "top")).toEqual([4, 16, 28]);
     expect(three.data.handles.filter((each) => each.side === "top").every((each) => !each.crowded)).toBe(true);
     // Four links and the placeholder crowd the top, 6 px apart, and eight
-    // links and the placeholder 3 px apart, from one end of the mark to the
-    // other.
+    // links and the placeholder 3 px apart, from one end of the block icon to
+    // the other.
     const five = blockNode(drawn(variadic(4, "above")).nodes, "t");
     expect(along(five, "top")).toEqual([4, 10, 16, 22, 28]);
     expect(five.data.handles.filter((each) => each.side === "top").every((each) => each.crowded)).toBe(true);
     expect(along(blockNode(drawn(variadic(8, "above")).nodes, "t"), "top")).toEqual([4, 7, 10, 13, 16, 19, 22, 25, 28]);
   });
 
-  test("of a crowded side spread out 12 px apart as the drawing names the side, around the mark's middle", () => {
+  test("of a crowded side spread out 12 px apart as the drawing names the side, around the block icon's middle", () => {
     const board = variadic(4, "above");
     const spread = blockNode(drawn(board, { spread: { node: "b:t", side: "top" } }).nodes, "t");
     expect(along(spread, "top")).toEqual([-8, 4, 16, 28, 40]);
-    // A side that fits on the mark sits as it does, whichever side spreads.
+    // A side that fits on the block icon sits as it does, whichever side
+    // spreads.
     const fits = blockNode(drawn(variadic(2, "above"), { spread: { node: "b:t", side: "top" } }).nodes, "t");
     expect(along(fits, "top")).toEqual([4, 16, 28]);
     // The spread side's handles give React Flow where they sit, so that the
     // links follow them.
-    expect(spread.handles?.filter((each) => each.position === Position.Top).map((each) => each.x + HANDLE / 2 - ((spread.width ?? 0) - MARK) / 2)).toEqual([
+    expect(spread.handles?.filter((each) => each.position === Position.Top).map((each) => each.x + HANDLE / 2 - ((spread.width ?? 0) - BLOCK_ICON) / 2)).toEqual([
       -8, 4, 16, 28, 40,
     ]);
   });
 
-  test("on the right side stay above the status dot on the mark's lower right corner, crowded or spread", () => {
+  test("on the right side stay above the status dot on the block icon's lower right corner, crowded or spread", () => {
     const board = variadic(3, "right");
     const crowded = blockNode(drawn(board).nodes, "t");
     const right = along(crowded, "right");
     expect(right).toHaveLength(4);
     expect(Math.min(...right)).toBe(4);
-    expect(Math.max(...right)).toBe(MARK - 14);
+    expect(Math.max(...right)).toBe(BLOCK_ICON - 14);
     const spread = along(blockNode(drawn(board, { spread: { node: "b:t", side: "right" } }).nodes, "t"), "right");
     expect(spread.slice(1).map((at, i) => at - (spread[i] ?? 0))).toEqual([12, 12, 12]);
-    expect(Math.max(...spread)).toBe(MARK - 14);
+    expect(Math.max(...spread)).toBe(BLOCK_ICON - 14);
   });
 
-  test("keeps clear of the status dot on the mark's lower right corner, even while it grows under the pointer", () => {
+  test("keeps clear of the status dot on the block icon's lower right corner, even while it grows under the pointer", () => {
     // The dot, as core draws it and the stylesheet places it: 8 px across,
-    // 2 px out of the mark's lower right corner, with an edge of 2 px,
-    // relative to the mark's top left corner. A handle reaches 6 px from its
-    // middle while it grows to 1.5 times its size.
-    const dot = { left: MARK - 8, right: MARK + 4, top: MARK - 8, bottom: MARK + 4 };
+    // 2 px out of the block icon's lower right corner, with an edge of 2 px,
+    // relative to the block icon's top left corner. A handle reaches 6 px from
+    // its middle while it grows to 1.5 times its size.
+    const dot = { left: BLOCK_ICON - 8, right: BLOCK_ICON + 4, top: BLOCK_ICON - 8, bottom: BLOCK_ICON + 4 };
     const grown = (HANDLE * 1.5) / 2;
     const boards = [variadic(2, "above"), variadic(4, "above"), variadic(1, "right"), variadic(3, "right"), variadic(8, "right")];
     const sides = ["top", "right", "bottom", "left"] as const;
     for (const board of boards) {
       for (const spread of [null, ...sides.map((side) => ({ node: "b:t", side }))]) {
         const t = blockNode(drawn(board, { spread }).nodes, "t");
-        const left = ((t.width ?? 0) - MARK) / 2;
+        const left = ((t.width ?? 0) - BLOCK_ICON) / 2;
         for (const spec of t.data.handles) {
           const { x, y } = middle(spec);
           const apart = Math.max(dot.left - (x - left + grown), x - left - grown - dot.right, dot.top - (y + grown), y - grown - dot.bottom);
@@ -340,7 +341,7 @@ describe("a handle", () => {
       b: { x: 0, y: 0 },
     });
     const b = blockNode(drawn(board).nodes, "b");
-    expect(middle(handle(b, "in:data#ab"))).toEqual({ x: ((b.width ?? 0) + MARK) / 2, y: MARK / 2 });
+    expect(middle(handle(b, "in:data#ab"))).toEqual({ x: ((b.width ?? 0) + BLOCK_ICON) / 2, y: BLOCK_ICON / 2 });
   });
 
   test("of a variadic block is one for each link into it, in their order, and a placeholder for its next place", () => {

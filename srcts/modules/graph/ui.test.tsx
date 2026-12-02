@@ -152,12 +152,12 @@ describe("the DAG's canvas", () => {
       await evaluated;
     });
     const a = nodeOf(el, "b:a");
-    const icon = a.querySelector(".blockr-graph-mark-frame > [data-category]");
+    const icon = a.querySelector(".blockr-graph-block-icon-frame > [data-category]");
     expect(icon?.getAttribute("data-category")).toBe("input");
     expect(icon?.getAttribute("data-size")).toBe("32");
     expect(a.querySelector(".blockr-graph-name")?.textContent).toBe("Iris");
     const dots = ["a", "b", "c", "d", "e", "f"].map((block) =>
-      nodeOf(el, `b:${block}`).querySelector(".blockr-graph-mark-frame > .blockr-graph-dot")?.getAttribute("data-status"),
+      nodeOf(el, `b:${block}`).querySelector(".blockr-graph-block-icon-frame > .blockr-graph-dot")?.getAttribute("data-status"),
     );
     expect(dots).toEqual(["ready", "unevaluated", "unevaluated", "unevaluated", "unevaluated", "unevaluated"]);
   });
@@ -337,7 +337,7 @@ describe("a handle", () => {
   test("of a crowded side spreads the side out while the pointer is over it, and folds it back once it leaves", async () => {
     const { el, core } = await mounted();
     // Three more links into the variadic block e, all from above it, crowd
-    // the top of its mark with six handles.
+    // the top of its block icon with six handles.
     for (const from of ["a", "c", "f"]) {
       await act(() => core.commands.run(core.id("blockr.core", "add_link"), { from, to: "e" }));
     }

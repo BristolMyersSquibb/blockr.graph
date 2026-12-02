@@ -56,17 +56,17 @@
   width: 100%;
   height: 100%;
 }
-.blockr-graph-mark-frame {
+.blockr-graph-block-icon-frame {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
   border-radius: 8px;
   background: var(--bk-color-card);
 }
-.blockr-graph-block[data-selected] .blockr-graph-mark-frame {
+.blockr-graph-block[data-selected] .blockr-graph-block-icon-frame {
   box-shadow: 0 0 0 2px var(--bk-color-card), 0 0 0 4px var(--bk-color-primary);
 }
-.react-flow__node:focus-visible .blockr-graph-mark-frame {
+.react-flow__node:focus-visible .blockr-graph-block-icon-frame {
   box-shadow: 0 0 0 2px var(--bk-color-card), 0 0 0 4px var(--bk-color-ring);
 }
 .blockr-graph-block[data-selected] .blockr-graph-name {

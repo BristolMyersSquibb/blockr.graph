@@ -8,7 +8,7 @@ var graph_schema_default = {
       additionalProperties: {
         $ref: "#/definitions/Point"
       },
-      description: `Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its mark and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run the command { "package": "blockr.graph", "id": "relayout" } before placing blocks by hand.`
+      description: `Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its block icon and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run the command { "package": "blockr.graph", "id": "relayout" } before placing blocks by hand.`
     },
     stacks: {
       type: "object",
@@ -586,13 +586,13 @@ function spanAt(polygon, y) {
 }
 
 // srcts/geometry/sizes.ts
-var MARK = 32;
+var BLOCK_ICON = 32;
 var NAME_OFFSET = 4;
 var NAME_HEIGHT = 16;
 var CHARACTER = 6.2;
 var NAME_PADDING = 5;
 var NAME_MAX = 160;
-var BLOCK_HEIGHT = MARK + NAME_OFFSET + NAME_HEIGHT;
+var BLOCK_HEIGHT = BLOCK_ICON + NAME_OFFSET + NAME_HEIGHT;
 var STACK_PADDING = 20;
 var STACK_WIDTH = 170;
 var STACK_HEIGHT = 44;
@@ -613,7 +613,7 @@ function gapOf(spacing) {
 }
 function blockWidth(name) {
   const text = name.length * CHARACTER + 2 * NAME_PADDING;
-  return Math.min(NAME_MAX, Math.max(MARK, Math.round(text)));
+  return Math.min(NAME_MAX, Math.max(BLOCK_ICON, Math.round(text)));
 }
 
 // srcts/geometry/canvas.ts
@@ -1843,7 +1843,7 @@ var positionCommands = [
   command({
     id: "change_position",
     label: "Move blocks",
-    description: "Moves blocks, and stacks that hold no block, to the positions given, as a drag on the canvas does. A block's position is the centre of its node, which holds its mark and its name below it. A stack that holds blocks has no position of its own, since its box fits its blocks, so move its blocks instead. A position given for a block that the same batch adds is where the DAG starts to place it, after the command that adds it. Every block and stack left out stays where it is.",
+    description: "Moves blocks, and stacks that hold no block, to the positions given, as a drag on the canvas does. A block's position is the centre of its node, which holds its block icon and its name below it. A stack that holds blocks has no position of its own, since its box fits its blocks, so move its blocks instead. A position given for a block that the same batch adds is where the DAG starts to place it, after the command that adds it. Every block and stack left out stays where it is.",
     args: object({
       positions: points("The new positions of blocks, by the id of each block."),
       stacks: points("The new positions of stacks that hold no block, by the id of each stack.")
@@ -2614,13 +2614,13 @@ function blockHandles({ board, id, entry, width, layout, links, byId, locked, sp
   for (const side of SIDES) {
     if (sides.has(side)) wanted.push({ id: `out-${side}`, type: "source", side, name: "Result", label: "Result", connectable: !locked });
   }
-  const markLeft = (width - MARK) / 2;
-  const [first, last2] = [HANDLE / 2, MARK - HANDLE / 2];
+  const iconLeft = (width - BLOCK_ICON) / 2;
+  const [first, last2] = [HANDLE / 2, BLOCK_ICON - HANDLE / 2];
   const lines = {
-    top: { x: width / 2, y: 0, along: "x", lo: markLeft + first, hi: markLeft + last2 },
-    bottom: { x: width / 2, y: BLOCK_HEIGHT, along: "x", lo: markLeft + first, hi: markLeft + last2 },
-    left: { x: markLeft, y: MARK / 2, along: "y", lo: first, hi: last2 },
-    right: { x: markLeft + MARK, y: MARK / 2, along: "y", lo: first, hi: MARK - DOT_ROOM, most: MARK - DOT_ROOM }
+    top: { x: width / 2, y: 0, along: "x", lo: iconLeft + first, hi: iconLeft + last2 },
+    bottom: { x: width / 2, y: BLOCK_HEIGHT, along: "x", lo: iconLeft + first, hi: iconLeft + last2 },
+    left: { x: iconLeft, y: BLOCK_ICON / 2, along: "y", lo: first, hi: last2 },
+    right: { x: iconLeft + BLOCK_ICON, y: BLOCK_ICON / 2, along: "y", lo: first, hi: BLOCK_ICON - DOT_ROOM, most: BLOCK_ICON - DOT_ROOM }
   };
   return placed(wanted, lines, spreading);
 }
@@ -2870,7 +2870,7 @@ function sameValue(a, b) {
 function DrawnBlock({ id, data, selected }) {
   const { core } = useGraph();
   return /* @__PURE__ */ jsxs3("div", { className: "blockr-graph-block", "data-selected": selected ? "" : void 0, children: [
-    /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-mark-frame", children: [
+    /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-block-icon-frame", children: [
       /* @__PURE__ */ jsx3(BlockIcon, { core, registryId: data.registryId, size: 32 }),
       /* @__PURE__ */ jsx3(StatusDot, { core, block: data.block, className: "blockr-graph-dot" })
     ] }),

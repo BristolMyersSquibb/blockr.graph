@@ -1,6 +1,6 @@
-// The DAG's nodes: a block, with its mark, its name below it, its status dot
-// and its handles, and a stack, as a box behind its blocks or as the small box
-// of a collapsed stack or of a stack that holds no block
+// The DAG's nodes: a block, with its block icon, its name below it, its status
+// dot and its handles, and a stack, as a box behind its blocks or as the small
+// box of a collapsed stack or of a stack that holds no block
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#nodes).
 //
 // - The block icon is core's BlockIcon, 32 px across: the icon of the class's
@@ -22,9 +22,9 @@
 //   { block: "b", input: "" }, whatever the selection holds, since no
 //   selection holds an input. A right click on a result's handle opens the
 //   block's menu, as on the rest of the node.
-// - Where more handles share a side than fit on the mark at full distance,
-//   they crowd it, and the side spreads out while the pointer is over one of
-//   them, so that each one is easy to hit (./graph.tsx).
+// - Where more handles share a side than fit on the block icon at full
+//   distance, they crowd it, and the side spreads out while the pointer is
+//   over one of them, so that each one is easy to hit (./graph.tsx).
 // - A stack draws in the colour that core keeps on it, or in the colour of
 //   borders where it has none, a default of the DAG's own. An expanded stack
 //   draws its head where the stack style places it (./elements.ts), at the
@@ -102,7 +102,7 @@ function DrawnBlock({ id, data, selected }: NodeProps<BlockNode>): ReactElement 
   const { core } = useGraph();
   return (
     <div className="blockr-graph-block" data-selected={selected ? "" : undefined}>
-      <span className="blockr-graph-mark-frame">
+      <span className="blockr-graph-block-icon-frame">
         <BlockIcon core={core} registryId={data.registryId} size={32} />
         <StatusDot core={core} block={data.block} className="blockr-graph-dot" />
       </span>

@@ -3,9 +3,9 @@
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#the-canvas).
 // It reads nothing on the page.
 //
-// - A block is a node centred at its position, whose box holds its mark and
-//   its name below it, of the nominal size from which the DAG places blocks
-//   (../geometry). A block without a position gets no node.
+// - A block is a node centred at its position, whose box holds its block
+//   icon and its name below it, of the nominal size from which the DAG
+//   places blocks (../geometry). A block without a position gets no node.
 // - A stack is a group node behind its blocks: its box fits its blocks and
 //   its head, and each of its blocks gives React Flow its position relative
 //   to the box's top left corner, as React Flow takes the position of a node
@@ -25,20 +25,22 @@
 //   variadic block. A link between a block of a collapsed stack and a block
 //   outside it ends on the stack's box, and one between two blocks of a
 //   collapsed stack hides with them.
-// - Each handle sits on the side of the mark that faces the node at the other
-//   end of its link, so that a link leaves and enters the marks on the sides
-//   that face each other. A result with several links shows on each side that
-//   one of them uses. A handle that no link uses sits on the side that the
-//   layout's direction gives. Several handles on one side spread along it,
-//   the inputs in the order of the class's inputs, those of a variadic block
-//   in the order of their links with the placeholder of its next place last,
-//   and then the result.
+// - Each handle sits on the side of the block icon that faces the node at the
+//   other end of its link, so that a link leaves and enters the block icons
+//   on the sides that face each other. A result with several links shows on
+//   each side that one of them uses. A handle that no link uses sits on the
+//   side that the layout's direction gives. Several handles on one side
+//   spread along it, the inputs in the order of the class's inputs, those of
+//   a variadic block in the order of their links with the placeholder of its
+//   next place last, and then the result.
 //   A handle on the bottom sits below the block's name. Handles on the right
-//   side of the mark stay above the status dot on its lower right corner.
-// - The handles of a side stay on the mark: where more share a side than fit
-//   at full distance, they crowd it, closer together, overlapping where they
-//   must. A crowded side spreads out at full distance while the pointer is
-//   over one of its handles, past the mark's ends, and its links follow.
+//   side of the block icon stay above the status dot on its lower right
+//   corner.
+// - The handles of a side stay on the block icon: where more share a side
+//   than fit at full distance, they crowd it, closer together, overlapping
+//   where they must. A crowded side spreads out at full distance while the
+//   pointer is over one of its handles, past the block icon's ends, and its
+//   links follow.
 // - Each node gives React Flow its handles, with where each sits, so that
 //   React Flow measures none of them, and an edge ends where its handle sits
 //   on the first frame.
@@ -46,7 +48,7 @@
 import type { BlockId, BlockRegistry, Board, LinkId, RegistryEntry, RegistryId, StackId } from "@blockr/core";
 import { Position } from "../flow/index.ts";
 import type { Edge, Node, NodeHandle } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, MARK, NO_CHANGES, shownBox, stackHead, stackOf } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, BLOCK_ICON, blockWidth, NO_CHANGES, shownBox, stackHead, stackOf } from "../geometry/index.ts";
 import type { Box, Canvas, Changes } from "../geometry/index.ts";
 import { shapePath, stackShape } from "../shape/index.ts";
 import type { Layout, Point } from "../state/index.ts";
@@ -58,21 +60,22 @@ export type Side = "top" | "right" | "bottom" | "left";
 export const HANDLE = 8;
 
 // The distance between the middles of two handles on one side, where they fit
-// on the mark at it, and on a crowded side that spreads out.
+// on the block icon at it, and on a crowded side that spreads out.
 export const HANDLE_STEP = 12;
 
-// How far the status dot reaches into the mark from the mark's lower right
-// corner, along the mark's right side: core draws the dot 8 px across, with an
-// edge of 2 px around it, and the DAG places it 2 px out of the corner.
+// How far the status dot reaches into the block icon from the block icon's
+// lower right corner, along the block icon's right side: core draws the dot
+// 8 px across, with an edge of 2 px around it, and the DAG places it 2 px out
+// of the corner.
 const DOT_REACH = 8;
 
 // How far a handle reaches from its middle while the pointer is over it, as
 // the DAG's stylesheet grows it to 1.5 times its size.
 const GROWN = (HANDLE * 1.5) / 2;
 
-// How far from the mark's lower right corner the middle of a handle on the
-// mark's right side stays, so that no handle touches the status dot, even
-// while the pointer is over it. The handles on the bottom sit below the
+// How far from the block icon's lower right corner the middle of a handle on
+// the block icon's right side stays, so that no handle touches the status dot,
+// even while the pointer is over it. The handles on the bottom sit below the
 // block's name, far from the dot.
 const DOT_ROOM = DOT_REACH + GROWN;
 
@@ -107,8 +110,8 @@ export interface HandleSpec {
   // Whether a link may start or end at it.
   readonly connectable: boolean;
   // Whether the handles of its side sit closer than HANDLE_STEP, as where
-  // more of them share the side than fit on the mark at that distance. Such a
-  // side spreads out while the pointer is over one of its handles.
+  // more of them share the side than fit on the block icon at that distance.
+  // Such a side spreads out while the pointer is over one of its handles.
   readonly crowded: boolean;
 }
 
@@ -334,8 +337,9 @@ export function sideTowards(from: Point, to: Point): Side {
 }
 
 // The side of an input, and of a result, that no link uses: from top to
-// bottom, an input on top of the mark and the result below it, and from left
-// to right, an input on the mark's left and the result on its right.
+// bottom, an input on top of the block icon and the result below it, and from
+// left to right, an input on the block icon's left and the result on its
+// right.
 function idleSide(layout: Layout, type: "source" | "target"): Side {
   if (layout.direction === "TB") return type === "target" ? "top" : "bottom";
   return type === "target" ? "left" : "right";
@@ -428,13 +432,13 @@ function blockHandles({ board, id, entry, width, layout, links, byId, locked, sp
     if (sides.has(side)) wanted.push({ id: `out-${side}`, type: "source", side, name: "Result", label: "Result", connectable: !locked });
   }
 
-  const markLeft = (width - MARK) / 2;
-  const [first, last] = [HANDLE / 2, MARK - HANDLE / 2];
+  const iconLeft = (width - BLOCK_ICON) / 2;
+  const [first, last] = [HANDLE / 2, BLOCK_ICON - HANDLE / 2];
   const lines: Readonly<Record<Side, Line>> = {
-    top: { x: width / 2, y: 0, along: "x", lo: markLeft + first, hi: markLeft + last },
-    bottom: { x: width / 2, y: BLOCK_HEIGHT, along: "x", lo: markLeft + first, hi: markLeft + last },
-    left: { x: markLeft, y: MARK / 2, along: "y", lo: first, hi: last },
-    right: { x: markLeft + MARK, y: MARK / 2, along: "y", lo: first, hi: MARK - DOT_ROOM, most: MARK - DOT_ROOM },
+    top: { x: width / 2, y: 0, along: "x", lo: iconLeft + first, hi: iconLeft + last },
+    bottom: { x: width / 2, y: BLOCK_HEIGHT, along: "x", lo: iconLeft + first, hi: iconLeft + last },
+    left: { x: iconLeft, y: BLOCK_ICON / 2, along: "y", lo: first, hi: last },
+    right: { x: iconLeft + BLOCK_ICON, y: BLOCK_ICON / 2, along: "y", lo: first, hi: BLOCK_ICON - DOT_ROOM, most: BLOCK_ICON - DOT_ROOM },
   };
   return placed(wanted, lines, spreading);
 }
@@ -469,8 +473,8 @@ type Wanted = Omit<HandleSpec, "x" | "y" | "crowded">;
 
 // The line along which the handles of one side sit: its middle, the axis along
 // which it runs, the least and the most that the middle of a handle reaches
-// along it on the mark, and the most that it reaches even as the side spreads,
-// where the status dot sits beyond.
+// along it on the block icon, and the most that it reaches even as the side
+// spreads, where the status dot sits beyond.
 interface Line {
   readonly x: number;
   readonly y: number;
@@ -504,10 +508,10 @@ function placed(wanted: readonly Wanted[], lines: Readonly<Record<Side, Line>>, 
 //   stay between its `lo` and `hi`, where they fit there at that distance.
 // - Where they do not, they crowd the line: they sit evenly from `lo` to `hi`,
 //   closer than HANDLE_STEP, and they overlap where they must, so that a side
-//   never runs out of room on the mark.
+//   never runs out of room on the block icon.
 // - A crowded side that spreads out sits HANDLE_STEP apart again, around the
-//   line's middle and past the mark's ends, but for the end beyond `most`,
-//   where the status dot sits.
+//   line's middle and past the block icon's ends, but for the end beyond
+//   `most`, where the status dot sits.
 export function middles(n: number, line: Line, spreading: boolean): { at: number[]; crowded: boolean } {
   const middle = line.along === "x" ? line.x : line.y;
   const full = Array.from({ length: n }, (_, i) => middle + (i - (n - 1) / 2) * HANDLE_STEP);

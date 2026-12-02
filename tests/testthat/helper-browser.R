@@ -144,18 +144,20 @@ wait_until <- function(check, what, timeout = 30) {
   }
 }
 
-# The JS that finds the mark of a block's node.
-mark_js <- function(block) {
+# The JS that finds the block icon of a block's node, by the frame that holds
+# it, which has the block icon's size.
+block_icon_js <- function(block) {
   paste0(
     "document.querySelector(",
-    "\".react-flow__node[data-id='b:", block, "'] .blockr-graph-mark-frame\"",
+    "\".react-flow__node[data-id='b:", block, "'] ",
+    ".blockr-graph-block-icon-frame\"",
     ")"
   )
 }
 
 # A point on the page in the shape of the stack that holds a block: in the
 # padding beside the block's node, 10 px of the canvas to the right of the
-# node, level with the middle of the block's mark.
+# node, level with the middle of the node's block icon.
 shape_point <- function(app, block) {
   node <- box_of(
     app,
@@ -163,8 +165,8 @@ shape_point <- function(app, block) {
       "document.querySelector(\".react-flow__node[data-id='b:", block, "']\")"
     )
   )
-  mark <- center_of(app, mark_js(block))
-  c(x = node[["x"]] + node[["width"]] + 10 * app_zoom(app), y = mark[["y"]])
+  icon <- center_of(app, block_icon_js(block))
+  c(x = node[["x"]] + node[["width"]] + 10 * app_zoom(app), y = icon[["y"]])
 }
 
 # The JS that finds a handle of a block's node, by the handle's id.
