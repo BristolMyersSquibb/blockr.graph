@@ -37,11 +37,17 @@ local_example_app <- function(name, frame = parent.frame()) {
   app
 }
 
-# Waits until the DAG has drawn the board's blocks and fitted its view to
-# them, which moves the view from where React Flow starts it, and fails with
-# the page's text after `timeout` seconds without them.
+# Waits until the DAG has drawn the board and the page holds still.
+# Core's basic frontend draws each block's result as it comes in.
+# The page can then grow taller than the window and gain a scrollbar.
+# The scrollbar moves the DAG.
+# A test that read where a handle sat before the move would press beside the
+# handle.
+# Each of its three waits fails after `timeout` seconds.
 wait_for_dag <- function(app, timeout = 30) {
 
+  # The DAG has drawn the board's blocks and fitted its view to them, which
+  # moves the view from where React Flow starts it.
   drawn <- try(
     app$wait_for_js(
       paste0(
@@ -63,6 +69,43 @@ wait_for_dag <- function(app, timeout = 30) {
       call. = FALSE
     )
   }
+
+  # Every block has its result: none is running, and none reads `unevaluated`
+  # or `stale`.
+  # A block need not read `ready`.
+  # It can fail, or wait for a link to an input, as `joined` does in the
+  # example `locked`.
+  without_result <- function() {
+    unlist(
+      app$get_js(
+        "Object.entries(blockrTest.statuses()).filter(
+          ([, status]) => status.running ||
+            ['unevaluated', 'stale'].includes(status.status)
+        ).map(([id]) => id)"
+      )
+    )
+  }
+
+  wait_until(
+    function() length(without_result()) == 0L,
+    function() paste("the results of the blocks", toString(without_result())),
+    timeout
+  )
+
+  # Core's basic frontend draws a result a moment after the block's status
+  # changes.
+  # So the wait ends once two reads of the DAG's box, 250 ms apart, agree.
+  dag <- "document.querySelector('.blockr-graph')"
+
+  wait_until(
+    function() {
+      before <- box_of(app, dag)
+      Sys.sleep(0.25)
+      identical(box_of(app, dag), before)
+    },
+    function() "the DAG to hold still",
+    timeout
+  )
 
   invisible(app)
 }

@@ -63,7 +63,7 @@ describe("the JSON board that Copy writes", () => {
           { ...block, registry_id: id === "e" ? { package: "blockr.ggplot", id: "ggplot_block" } : { package: "blockr.core", id: "head_block" }, version: 1 },
         ]),
       ),
-      options: { board_name: { value: "Test", version: 1, package: "blockr.core" } },
+      options: { "blockr.core": { board_name: { value: "Test", version: 1 } } },
       plugins: {
         [GRAPH.package]: { [GRAPH.id]: { state: stateOf(board), version: 1 } },
         "blockr.test": { notes_plugin: { state: { text: "" }, version: 1 } },
