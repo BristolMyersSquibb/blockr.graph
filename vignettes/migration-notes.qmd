@@ -19,7 +19,6 @@ knitr::opts_chunk$set(
 
 ```{r setup, message = FALSE}
 library(blockr.core)
-library(blockr.dock)
 library(blockr.graph)
 ```
 
@@ -162,7 +161,7 @@ serve(
 )
 ```
 
-```{r}
+```{r, eval = FALSE}
 # blockr.graph
 serve(
   new_board(
