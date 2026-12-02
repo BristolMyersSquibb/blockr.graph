@@ -65,7 +65,12 @@ Under blockr.dock, it has a panel of the dock, as every plugin with a UI has.
 The [migration notes](migration-notes.html) show how a view of the dock places that panel beside the panels of the blocks.
 
 The script gives the DAG no positions for the blocks.
-So the DAG lays the whole board out as it opens, from top to bottom, with the blocks of the stack Joins together.
+So the DAG lays the whole board out as it opens, from top to bottom, with the blocks of the stack Joins together:
+
+```{r, echo = FALSE, out.width = "60%", fig.alt = "The DAG of the board above, under core's basic frontend. The toolbar floats in a column at the top left. On the left, the stack Joins shows as a rounded grey shape, with its head, the name Joins and a chevron, at the top. It holds two Dataset blocks, whose links run down into Merge. On the right, links run from a Dataset block down to Head, and on to Rbind. Each block shows its block icon, with a green status dot on its lower right corner, and its name below it."}
+knitr::include_graphics("screenshots/board.png")
+```
+
 The last section, [The DAG's state in an app script](#app-script), shows how a script puts the blocks where it wants them.
 
 ## What the DAG shows
@@ -127,6 +132,11 @@ A collapsed stack shrinks to a small box with its name, the number of its blocks
 Its blocks hide, with the links between them.
 A link between one of its blocks and a block outside the stack ends on the small box.
 As the stack collapses, the blocks around it close up on the small box.
+Collapsed, the stack Joins of the board of the first section shows as such a small box:
+
+```{r, echo = FALSE, out.width = "60%", fig.alt = "The same board with the stack Joins collapsed into a small box, which holds the name Joins, a chevron and the line 3 blocks. The chain of Dataset, Head and Rbind has moved closer to the box."}
+knitr::include_graphics("screenshots/collapsed-stack.png")
+```
 
 In the small box, the name and the chevron are the button that expands the stack again, and a double click on the small box expands it too.
 Its blocks come back where they were, and the blocks around it go back where they were before the stack collapsed.
@@ -221,6 +231,12 @@ In an app of blockr.core and blockr.graph alone, the menus offer these:
 | An input's handle | The menu of the link that feeds the input, or where no link does, Prepend block and Create link |
 | A selection of several | Create stack, Add to stack, Copy, Cut and Remove |
 | The empty canvas | Add block, Create link, Create stack, Layout and Paste |
+
+A right click on the block Head of the board of the first section opens its menu:
+
+```{r, echo = FALSE, out.width = "65%", fig.alt = "The menu of the block Head, opened by a right click on its node. It offers Append block, Create link and Create stack, then Rename, Edit inputs and Add to stack, then Copy block ID, with the ID head, Copy and Cut, and last Remove block."}
+knitr::include_graphics("screenshots/block-menu.png")
+```
 
 A menu leaves out a board action that does not apply, as Add to stack on a board without stacks.
 A row either runs its board action at once, as Remove block does, or opens the board action's quick action, a short list beside the menu.
@@ -337,7 +353,11 @@ A block moves only in these cases:
 
 Someone may be the user or the assistant.
 The DAG's board action Layout sets how the DAG places blocks.
-Its menu opens from the toolbar or from the menu of the empty canvas.
+Its menu opens from the toolbar or from the menu of the empty canvas, and checks the current settings:
+
+```{r, echo = FALSE, out.width = "55%", fig.alt = "Layout's menu, opened from the toolbar. It offers Lay out again, the directions Top to bottom and Left to right, the spacings Compact, Normal and Loose, the placements Repulsion and Beside under New blocks, Snap to grid and a snap size of 20 px under Snapping, and the styles Bubble, Hull and Box under Stacks. A check marks Top to bottom, Normal, Repulsion and Bubble."}
+knitr::include_graphics("screenshots/layout-menu.png")
+```
 
 ### Placing what a step adds
 
