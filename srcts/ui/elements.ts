@@ -43,7 +43,7 @@
 //   React Flow measures none of them, and an edge ends where its handle sits
 //   on the first frame.
 
-import type { BlockId, BlockRegistry, Board, LinkId, RegistryEntry, StackId } from "@blockr/core";
+import type { BlockId, BlockRegistry, Board, LinkId, RegistryEntry, RegistryId, StackId } from "@blockr/core";
 import { Position } from "../flow/index.ts";
 import type { Edge, Node, NodeHandle } from "../flow/index.ts";
 import { BLOCK_HEIGHT, blockWidth, MARK, NO_CHANGES, shownBox, stackHead, stackOf } from "../geometry/index.ts";
@@ -62,8 +62,8 @@ export const HANDLE = 8;
 export const HANDLE_STEP = 12;
 
 // How far the status dot reaches into the mark from the mark's lower right
-// corner, along the mark's right side: the dot is 8 px across and sits 2 px
-// out of the corner, with a ring of 2 px around it.
+// corner, along the mark's right side: core draws the dot 8 px across, with an
+// edge of 2 px around it, and the DAG places it 2 px out of the corner.
 const DOT_REACH = 8;
 
 // How far a handle reaches from its middle while the pointer is over it, as
@@ -116,9 +116,9 @@ export interface BlockData extends Record<string, unknown> {
   readonly kind: "block";
   readonly block: BlockId;
   readonly name: string;
-  // The class's entry in the block registry, or undefined where the registry
-  // lacks it.
-  readonly entry: RegistryEntry | undefined;
+  // The registry id of the block's class, of which the node draws core's block
+  // icon.
+  readonly registryId: RegistryId;
   readonly handles: readonly HandleSpec[];
 }
 
@@ -290,7 +290,7 @@ export function elementsOf(drawing: Drawing): Elements {
       measured: { width, height: BLOCK_HEIGHT },
       handles: handles.map(nodeHandle),
       selected: selected.has(blockNode(id)),
-      data: { kind: "block", block: id, name: block.name, entry, handles },
+      data: { kind: "block", block: id, name: block.name, registryId: block.registry_id, handles },
     });
   }
 

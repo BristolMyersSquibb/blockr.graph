@@ -115,7 +115,7 @@ describe("a block's node", () => {
     expect(a.position).toEqual({ x: 100, y: 50 });
     expect([a.width, a.height]).toEqual([blockWidth("Dataset"), BLOCK_HEIGHT]);
     expect(a.measured).toEqual({ width: blockWidth("Dataset"), height: BLOCK_HEIGHT });
-    expect(a.data).toMatchObject({ kind: "block", block: "a", name: "Dataset" });
+    expect(a.data).toMatchObject({ kind: "block", block: "a", name: "Dataset", registryId: board.blocks.a?.registry_id });
     expect(a.parentId).toBeUndefined();
   });
 
@@ -313,10 +313,10 @@ describe("a handle", () => {
   });
 
   test("keeps clear of the status dot on the mark's lower right corner, even while it grows under the pointer", () => {
-    // The dot, as the stylesheet draws it: 8 px across, 2 px out of the
-    // mark's lower right corner, with a ring of 2 px, relative to the mark's
-    // top left corner. A handle reaches 6 px from its middle while it grows
-    // to 1.5 times its size.
+    // The dot, as core draws it and the stylesheet places it: 8 px across,
+    // 2 px out of the mark's lower right corner, with an edge of 2 px,
+    // relative to the mark's top left corner. A handle reaches 6 px from its
+    // middle while it grows to 1.5 times its size.
     const dot = { left: MARK - 8, right: MARK + 4, top: MARK - 8, bottom: MARK + 4 };
     const grown = (HANDLE * 1.5) / 2;
     const boards = [variadic(2, "above"), variadic(4, "above"), variadic(1, "right"), variadic(3, "right"), variadic(8, "right")];
@@ -373,7 +373,7 @@ describe("a handle", () => {
       b: { x: 0, y: 150 },
     });
     const b = blockNode(drawn(board).nodes, "b");
-    expect(b.data.entry).toBeUndefined();
+    expect(REGISTRY.has(b.data.registryId)).toBe(false);
     expect(b.data.handles.map((each) => each.id)).toEqual(["in:data#ab", "out-bottom"]);
   });
 });

@@ -148,7 +148,7 @@ wait_until <- function(check, what, timeout = 30) {
 mark_js <- function(block) {
   paste0(
     "document.querySelector(",
-    "\".react-flow__node[data-id='b:", block, "'] .blockr-graph-mark\"",
+    "\".react-flow__node[data-id='b:", block, "'] .blockr-graph-mark-frame\"",
     ")"
   )
 }

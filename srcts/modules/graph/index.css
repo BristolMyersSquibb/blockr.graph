@@ -16,9 +16,9 @@
  * - The DAG leaves its own background transparent, and its text takes the
  *   colour of what holds it, so that it shows the page or the panel that the
  *   frontend puts it in.
- * - The marks and the status dots read core's colours of categories and
- *   statuses, as --bc-color-status-failed, until the DAG draws core's mark and
- *   status dot.
+ * - Core draws the block icon and the status dot of a block's node, in its own
+ *   colours of categories and in the theme variables of statuses. The DAG
+ *   places them, and reads no colour of core's.
  * - React Flow sets `color-scheme: light dark` on its root, so that it follows
  *   the system's mode. The DAG follows the mode that core's board option
  *   dark_mode switches the page to instead, which core writes on the page's
@@ -93,9 +93,9 @@
 }
 
 /*
- * A block's node: its mark, with the status dot on the mark's lower right
- * corner, and its name below it, cut at the node's width. The mark's frame
- * takes card, under the tint of the category's colour, so that the mark is
+ * A block's node: core's block icon, with core's status dot on its lower right
+ * corner, and its name below it, cut at the node's width. The block icon's
+ * frame takes card, under the block icon's tint, so that the block icon is
  * opaque over the links below it.
  */
 .blockr-graph-block {
@@ -114,33 +114,6 @@
   border-radius: 8px;
   background: var(--bk-color-card);
 }
-
-.blockr-graph-mark {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  font-size: 18px;
-  color: var(--bc-color-category-uncategorized);
-  background: color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.blockr-graph-mark svg {
-  width: 1em;
-  height: 1em;
-}
-
-.blockr-graph-mark[data-category="input"] { color: var(--bc-color-category-input); }
-.blockr-graph-mark[data-category="transform"] { color: var(--bc-color-category-transform); }
-.blockr-graph-mark[data-category="structured"] { color: var(--bc-color-category-structured); }
-.blockr-graph-mark[data-category="plot"] { color: var(--bc-color-category-plot); }
-.blockr-graph-mark[data-category="table"] { color: var(--bc-color-category-table); }
-.blockr-graph-mark[data-category="model"] { color: var(--bc-color-category-model); }
-.blockr-graph-mark[data-category="output"] { color: var(--bc-color-category-output); }
-.blockr-graph-mark[data-category="utility"] { color: var(--bc-color-category-utility); }
 
 /*
  * A selected block shows a ring around its mark, in the colour of what is
@@ -179,37 +152,16 @@
 }
 
 /*
- * The status dot, as the dock's card draws it, but on the mark's lower right
- * corner, which no handle comes near, since the handles on the bottom sit
- * below the block's name: an 8px dot with a 2px ring in the colour of the
- * node, card, or a ring of 1.5px inside the dot for a block that is waiting or
- * unevaluated.
- * The colour of a status is core's, as --bc-color-status-failed, which core
- * gives the value of the token that the table of the status dot names
- * (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.7#the-status-dot).
+ * Core's status dot, on the block icon's lower right corner, which no handle
+ * comes near, since the handles on the bottom sit below the block's name.
+ * Core draws the dot, 8px across, with its edge of 2px, so the DAG places it
+ * alone.
  */
 .blockr-graph-dot {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: currentColor;
-  box-shadow: 0 0 0 2px var(--bk-color-card);
 }
-
-.blockr-graph-dot[data-ring] {
-  background-color: var(--bk-color-card);
-  box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--bk-color-card);
-}
-
-.blockr-graph-dot[data-status="stale"] { color: var(--bc-color-status-stale); }
-.blockr-graph-dot[data-status="waiting"] { color: var(--bc-color-status-waiting); }
-.blockr-graph-dot[data-status="invalid"] { color: var(--bc-color-status-invalid); }
-.blockr-graph-dot[data-status="failed"] { color: var(--bc-color-status-failed); }
-.blockr-graph-dot[data-status="ready"] { color: var(--bc-color-status-ready); }
-.blockr-graph-dot[data-status="unevaluated"] { color: var(--bc-color-status-unevaluated); }
 
 /*
  * A handle, 8px across, where the node gives it. It takes the pointer within

@@ -142,12 +142,24 @@ describe("the DAG's canvas", () => {
     expect(edgeIds(el)).toEqual(["l:ab", "l:ac", "l:ad", "l:bc", "l:be", "l:de", "l:keen_finch"]);
   });
 
-  test("draws a block's mark in its category, its name and its status dot", async () => {
-    const { el } = await mounted();
+  test("draws core's block icon of a block's class, 32 px across, the block's name and core's status dot of the block", async () => {
+    const { el, core, stub } = await mounted();
+    // Iris alone evaluates, so that its dot reads ready, while every other
+    // block's reads unevaluated.
+    await act(async () => {
+      const evaluated = core.scheduler.evaluate(["a"]);
+      await stub.settled();
+      await evaluated;
+    });
     const a = nodeOf(el, "b:a");
-    expect(a.querySelector(".blockr-graph-mark")?.getAttribute("data-category")).toBe("input");
+    const icon = a.querySelector(".blockr-graph-mark-frame > [data-category]");
+    expect(icon?.getAttribute("data-category")).toBe("input");
+    expect(icon?.getAttribute("data-size")).toBe("32");
     expect(a.querySelector(".blockr-graph-name")?.textContent).toBe("Iris");
-    expect(a.querySelector(".blockr-graph-dot")?.getAttribute("data-status")).toMatch(/^(ready|unevaluated|stale|waiting|invalid|failed)$/);
+    const dots = ["a", "b", "c", "d", "e", "f"].map((block) =>
+      nodeOf(el, `b:${block}`).querySelector(".blockr-graph-mark-frame > .blockr-graph-dot")?.getAttribute("data-status"),
+    );
+    expect(dots).toEqual(["ready", "unevaluated", "unevaluated", "unevaluated", "unevaluated", "unevaluated"]);
   });
 
   test("draws a stack in a default colour of its own where core keeps none on it, with its name in its head above the links", async () => {

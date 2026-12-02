@@ -2521,7 +2521,7 @@ function elementsOf(drawing) {
       measured: { width, height: BLOCK_HEIGHT },
       handles: handles.map(nodeHandle),
       selected: selected.has(blockNode2(id)),
-      data: { kind: "block", block: id, name: block.name, entry, handles }
+      data: { kind: "block", block: id, name: block.name, registryId: block.registry_id, handles }
     });
   }
   nodes.push(...stackNodes);
@@ -2837,29 +2837,9 @@ function movedOnly(from, moved) {
 }
 
 // srcts/ui/nodes.tsx
-import { useNotified, useStatus } from "@blockr/core/react";
+import { BlockIcon, StatusDot } from "@blockr/core/components";
 import { Button } from "@blockr/ui";
 import { memo as memo2 } from "react";
-
-// srcts/ui/status-dot.ts
-var DOTS2 = {
-  stale: { ring: false, tooltip: "Inputs changed since this block last ran" },
-  waiting: { ring: true, tooltip: "Waiting for a data input" },
-  invalid: { ring: false, tooltip: "Set this block's inputs" },
-  failed: { ring: false, tooltip: "Evaluation failed" },
-  ready: { ring: false, tooltip: "Up to date" },
-  unevaluated: { ring: true, tooltip: "Not evaluated yet" }
-};
-function statusDot(status, notifications) {
-  if (status === void 0) return null;
-  const reads = status.status !== "stale" && notifications.some(isOutputError) ? "failed" : status.status;
-  return { status: reads, ...DOTS2[reads] };
-}
-function isOutputError({ severity, source }) {
-  if (severity !== "error") return false;
-  if (source.kind === "r") return source.request.type === "output";
-  return source.kind === "core" && source.code === "output_unanswered";
-}
 
 // srcts/ui/tip.tsx
 import { Focusable, Tooltip, TooltipTrigger } from "@blockr/ui";
@@ -2874,11 +2854,7 @@ function Tip({ label, children }) {
 
 // srcts/ui/nodes.tsx
 import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-var UNCATEGORIZED = "uncategorized";
 var DOUBLE_CLICK = 500;
-function categoryOf(entry) {
-  return entry === void 0 || entry.category === "" ? UNCATEGORIZED : entry.category;
-}
 var BlockNodeView = memo2(DrawnBlock, sameNode);
 var StackNodeView = memo2(DrawnStack, sameNode);
 function sameNode(a, b) {
@@ -2893,37 +2869,14 @@ function sameValue(a, b) {
 }
 function DrawnBlock({ id, data, selected }) {
   const { core } = useGraph();
-  const status = useStatus(core, data.block);
-  const notified = useNotified(core, { block: data.block });
-  const dot = statusDot(status, notified);
   return /* @__PURE__ */ jsxs3("div", { className: "blockr-graph-block", "data-selected": selected ? "" : void 0, children: [
     /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-mark-frame", children: [
-      /* @__PURE__ */ jsx3(
-        "span",
-        {
-          className: "blockr-graph-mark",
-          "data-category": categoryOf(data.entry),
-          "aria-hidden": "true",
-          dangerouslySetInnerHTML: { __html: data.entry?.icon ?? "" }
-        }
-      ),
-      dot === null ? null : /* @__PURE__ */ jsx3(Dot, { dot })
+      /* @__PURE__ */ jsx3(BlockIcon, { core, registryId: data.registryId, size: 32 }),
+      /* @__PURE__ */ jsx3(StatusDot, { core, block: data.block, className: "blockr-graph-dot" })
     ] }),
     /* @__PURE__ */ jsx3("span", { className: "blockr-graph-name", children: data.name }),
     data.handles.map((handle) => /* @__PURE__ */ jsx3(GraphHandle, { node: id, handle }, handle.id))
   ] });
-}
-function Dot({ dot }) {
-  return /* @__PURE__ */ jsx3(Tip, { label: dot.tooltip, children: /* @__PURE__ */ jsx3(
-    "span",
-    {
-      className: "blockr-graph-dot",
-      "data-status": dot.status,
-      "data-ring": dot.ring ? "" : void 0,
-      role: "img",
-      "aria-label": dot.tooltip
-    }
-  ) });
 }
 function GraphHandle({ node, handle }) {
   const { enter, leave, actions } = useGraph();
