@@ -23,7 +23,7 @@ library(blockr.graph)
 ```
 
 The package blockr.graph draws a blockr board in the browser as a directed acyclic graph, the DAG.
-Each block shows as a node, each link as an arrow from one block to another, and each stack as a box around its blocks.
+Each block shows as a node, each link as an arrow from one block to another, and each stack as a shape around its blocks.
 In the DAG, a user arranges the blocks, links them, adds and removes them, and finds their way around a large board.
 This guide is for the people who use the DAG and for those who build apps with it.
 It says what the DAG shows, what a user does there, how the DAG places blocks, and what a reader can do on a locked board.
@@ -62,19 +62,20 @@ So the DAG runs in every app where blockr.graph is installed.
 The page shows the DAG under its name, Workflow.
 Under core's basic frontend, the DAG has a section beside the board's blocks, half as tall as the window.
 Under blockr.dock, it has a panel of the dock, as every plugin with a UI has.
+The [migration notes](migration-notes.html) show how a view of the dock places that panel beside the panels of the blocks.
 
 The script gives the DAG no positions for the blocks.
-So the DAG lays the whole board out as it opens, from top to bottom, with the blocks of the stack Joins together in its box.
+So the DAG lays the whole board out as it opens, from top to bottom, with the blocks of the stack Joins together.
 The last section, [The DAG's state in an app script](#app-script), shows how a script puts the blocks where it wants them.
 
 ## What the DAG shows
 
 ### Blocks
 
-Each block shows as a node: the block's mark, with the block's name below it.
-The mark is the icon of the block's class, on a tint of the colour of the class's category, as on the block's card.
+Each block shows as a node: its block icon, with the block's name below it.
+The block icon is a square in the colour of the class's category, with the class's icon on it, as on the block's card.
 
-A dot on the lower right corner of the mark shows the block's status, in the colour that the block's card gives the status:
+The status dot on the lower right corner of the block icon shows the block's status, in the colour that the block's card gives the status:
 
 | Status | Dot | Its tooltip |
 |---|---|---|
@@ -89,13 +90,13 @@ The dot is a ring for a block that has not run yet or that waits for a data inpu
 So the two grey dots differ by their shape, and so do the two amber ones.
 The dot also shows failed where R could not make the block's output, though the block's status is ready.
 
-Small circles on the edges of the mark are the block's handles: one for each data input of the block's class, and one for its result.
+Small circles on the edges of the block icon are the block's handles: one for each data input of the block's class, and one for its result.
 A block that takes any number of inputs, as the rbind block does, has a handle for each link into it, and a placeholder for its next input.
-A handle sits on the side of the mark that faces the block at the other end of its link.
+A handle sits on the side of the block icon that faces the block at the other end of its link.
 So a link stays short wherever the user moves either block.
 A handle that no link uses sits on the side that the layout's direction gives.
-From top to bottom, an input sits on top of the mark, and the result below the block's name.
-From left to right, an input sits on the left of the mark, and the result on its right.
+From top to bottom, an input sits on top of the block icon, and the result below the block's name.
+From left to right, an input sits on the left of the block icon, and the result on its right.
 
 While the pointer is over a handle, the handle grows, and a tooltip names it.
 It names an input with the block that feeds it, as "data, from Dataset", and names a placeholder "Next input".
@@ -108,21 +109,30 @@ While the pointer is over a link, the link shows the name of that input.
 
 ### Stacks
 
-A stack is a box behind its blocks, in the stack's colour, with the stack's name above it.
-A stack that holds no block is a small box with its name and "0 blocks".
-A block that the user drops on that box joins the stack.
+A stack shows behind its blocks, in the stack's colour.
+How it shows depends on the stack style, which Layout's menu sets under Stacks:
 
-The button at the top right of a stack's box collapses the stack, and so does a double click on the box.
-A collapsed stack shrinks to a small box with its name and the number of its blocks, centred where its box was.
+- Bubble, the default, draws a rounded shape that holds each of the stack's blocks.
+  The shape reaches a block that sits apart from the others through a narrow strip, and bends around every block that the stack does not hold.
+- Hull draws the convex hull of the stack's blocks, with round corners.
+- Box draws a box around the stack's blocks.
+
+A stack that holds no block shows as a small box with its name and "0 blocks", whatever the style.
+
+Each stack that shows its blocks has a head: the stack's name, with a chevron right after it.
+Under Bubble and Hull, the head sits above the stack's topmost block, and under Box, at the top right corner of the box.
+The whole head is a button, which shows as a pill in the stack's colour while the pointer is over it.
+A press anywhere on the head collapses the stack, and so does a double click on the stack's shape or box.
+A collapsed stack shrinks to a small box with its name, the number of its blocks and the chevron, centred where its blocks are.
 Its blocks hide, with the links between them.
 A link between one of its blocks and a block outside the stack ends on the small box.
 As the stack collapses, the blocks around it close up on the small box.
 
-The same button, or a double click, expands the stack again.
+In the small box, the name and the chevron are the button that expands the stack again, and a double click on the small box expands it too.
 Its blocks come back where they were, and the blocks around it go back where they were before the stack collapsed.
 This holds in whatever order the stacks of a board collapse and expand.
-A block that the user moved while the stack was collapsed stays where the user put it, unless it lies in the stack's box, which it then leaves.
-Dragging the small box of a collapsed stack moves the stack's hidden blocks with it, so that the stack expands where the box sits.
+A block that the user moved while the stack was collapsed stays where the user put it, unless it lies in the way of the stack, which it then leaves.
+Dragging the small box of a collapsed stack, away from its name, moves the stack's hidden blocks with it, so that the stack expands where the box sits.
 The board keeps which stacks are collapsed, so a saved board reopens with its stacks as the user left them.
 
 ### The empty board
@@ -165,11 +175,12 @@ So the blocks that the user ticks in the Edit board plugin show as selected in t
 ### Moving blocks
 
 Dragging a block moves it, and dragging one of several selected blocks moves them all.
-Dragging a stack's box moves the stack with its blocks.
+Dragging a stack's shape or box moves the stack with its blocks.
 A drag selects nothing, so moving a block does not show it in the frontend.
-A block that the user drops on the box of another stack joins that stack.
-A block that the user drags out of its stack's box stays in the stack, whose box grows to hold it.
-Edit stack, in the stack's menu, takes a block out of the stack.
+A drag changes no stack.
+A block that the user drags out of its stack stays in the stack, which stretches to hold it.
+A block that the user drops on another stack stays out of that stack.
+Add to stack, in the block's menu, and Edit stack, in the stack's menu, change which stack holds a block.
 A drag is one step.
 
 The arrow keys move the selected blocks while one of them has the keyboard's focus, by 5 px a press, or 20 px with Shift.
@@ -189,7 +200,7 @@ A link dropped on an empty spot of the canvas adds a block there.
 From a result, the drop opens Append block, and from an input, it opens Prepend block.
 Each lists the block classes that the user can pick.
 The block that the user picks starts at the drop, and a link joins it to the handle where the drag started.
-A link dropped on a block or on a stack's box, away from the handles, adds nothing.
+A link dropped on a block or on a stack, away from the handles, adds nothing.
 
 ### Menus
 
@@ -322,6 +333,7 @@ A block moves only in these cases:
 - Someone lays the board out again.
 - A stack near it collapses or expands.
 - A step adds a block or a stack near it while the placement is Repulsion.
+- A step grows a stack near it or forms one there, or switches the stack style.
 
 Someone may be the user or the assistant.
 The DAG's board action Layout sets how the DAG places blocks.
@@ -361,6 +373,18 @@ Layout's menu sets it, under New blocks:
 - Beside moves what the step adds, as a whole, to the nearest free spot, and moves no other block.
 
 As a stack collapses or expands, the DAG moves the blocks around it in the same way: the nearest the most, and no two neighbours swap sides.
+Another stack in the way moves as one, with all its blocks.
+
+### Keeping stacks apart
+
+The DAG keeps blocks out of the stacks that do not hold them, and keeps stacks apart, after each step that grows a stack or forms one.
+Add to stack and Create stack are such steps.
+The stack that the step grew or formed stays where it is.
+The blocks and the stacks that lie in it, or within the spacing's gap of it, move off it, under either placement.
+A stack in the way moves as one, with all its blocks.
+
+Switching the stack style makes room around every stack in the same way, since a box covers more than a hull, and a hull more than a bubble.
+Switching the style is one step, which Undo takes back with the blocks that it moved.
 
 ### Laying the board out again
 
@@ -371,7 +395,7 @@ Picking another direction or spacing there lays the board out with that one.
   Left to right ranks them rightwards, so that links run to the right.
 - The spacings Compact, Normal and Loose leave gaps of 50, 70 and 100 px between blocks and between ranks.
 
-Each stack keeps its blocks together in its box.
+Each stack keeps its blocks together.
 A collapsed stack lays out as its small box, and its blocks keep their places in it.
 Laying the board out moves every block, in one step, and the view then fits the board.
 
@@ -422,7 +446,7 @@ serve(new_board(blocks, links, stacks))
 ```
 
 The board lock fixes the board's blocks, links and stacks.
-So in the DAG, a reader draws no link and drops no block into another stack.
+So in the DAG, a reader draws no link.
 The menus and the toolbar leave out every board action that adds, removes or renames a block or a stack, links two blocks, or moves a block into a stack.
 Of the DAG's own board actions, Copy and Layout stay, while Cut and Paste go.
 On a board without blocks, the canvas says only "No blocks yet."
@@ -467,7 +491,7 @@ dag <- new_graph_plugin(
 serve(new_board(blocks, links, stacks, plugins = list(dag)))
 ```
 
-Each position is the centre of a block's node, which holds its mark and its name below it.
+Each position is the centre of a block's node, which holds its block icon and its name below it.
 The script gives each position by the block's ID, in pixels of the canvas, with `x` to the right and `y` downwards.
 A block is about 50 px across, so a block beside another sits about 150 px from it.
 This script puts the chain of `iris`, `head` and `bound` on the left, from top to bottom.
@@ -484,12 +508,17 @@ The function `graph_layout()` takes the settings of the layout, the same that La
 - The `placement` is `"repulsion"`, the default, or `"beside"`.
 - The flag `snap` says whether positions snap, and is `FALSE` by default.
 - The `snap_size` is the snap size in pixels, 20 by default.
+- The `stack_style` is `"bubble"`, `"hull"` or `"box"`.
+
+The default stack style comes from the blockr option `stack_style`, and is `"bubble"` where that is not set.
+So an app sets the style of the boards that it builds with `options(blockr.stack_style = "box")`, and a deployment with the environment variable `BLOCKR_STACK_STYLE`.
+A board keeps the stack style that it was saved with.
 
 The direction and the spacing move no block until the DAG lays the board out, as it opens without positions or as someone lays it out again.
 The direction also gives the side of a handle that no link uses, and the way that a new block starts where no link shows the way.
 
 The argument `collapsed` names the stacks that the board opens with collapsed, by their IDs.
-Expanding such a stack moves only the blocks in the way of its box, since nothing moved as it collapsed.
+Expanding such a stack moves only the blocks in its way, since nothing moved as it collapsed.
 The function `plugin_state()` of blockr.core gives the state that the plugin holds:
 
 ```{r}
