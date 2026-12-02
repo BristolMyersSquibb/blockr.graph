@@ -1,12 +1,17 @@
 library(blockr.core)
-library(blockr.dock)
 library(blockr.graph)
 
 # Nine blocks in two stacks, where the rbind blocks e and g each bind two
 # results, through a link to each of their inputs 1 and 2.
 # The board gives the DAG no positions, so the DAG lays the whole board out as
 # it opens.
-# The one view of the dock shows the DAG beside the panels of the blocks.
+# The page of core's basic frontend shows the DAG beside the cards of the
+# blocks.
+
+# The app runs core's basic frontend and the DAG, and no other plugin.
+plugins <- available_plugins()
+plugins <- plugins[plugins$id %in% c("basic_frontend_plugin", "graph_plugin"), ]
+
 serve(
   new_board(
     blocks = c(
@@ -36,19 +41,7 @@ serve(
       stack1 = new_stack(c("b", "c", "d")),
       stack2 = new_stack(c("f", "g"))
     ),
-    plugins = list(
-      new_dock_plugin(
-        views = list(
-          main = dock_view(
-            dock_grid(
-              plg("dag"),
-              panels("a", "b", "c", "d", "e", "f", "g", "h", "i"),
-              sizes = c(0.6, 0.4)
-            )
-          )
-        )
-      ),
-      dag = new_graph_plugin()
-    )
-  )
+    plugins = list(new_graph_plugin())
+  ),
+  plugins = plugins
 )
