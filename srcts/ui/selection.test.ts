@@ -2,10 +2,14 @@
 // Flow's changes (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#gestures).
 
 import type { BoardObject } from "@blockr/core";
+import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { menuTarget, sameSelection, selectedIds, selectionAfter, shownBlock } from "./selection.ts";
 
 const DRAWN = new Set(["b:a", "b:b", "b:c", "s:s1", "l:ab", "l:bc", "l:ca"]);
+
+// The id of a board option of core's, which the DAG does not draw.
+const N_ROWS = id("blockr.core", "n_rows");
 
 describe("the selection after React Flow's changes", () => {
   test("is what the changes leave selected, in the order of the selection and then of the changes", () => {
@@ -19,7 +23,7 @@ describe("the selection after React Flow's changes", () => {
   });
 
   test("drops what the DAG does not draw where a change unselects something, as a click does", () => {
-    const before: BoardObject[] = [{ block: "a" }, { block: "hidden" }, { option: "n_rows" }];
+    const before: BoardObject[] = [{ block: "a" }, { block: "hidden" }, { option: N_ROWS }];
     expect(
       selectionAfter(before, DRAWN, [
         { id: "b:a", selected: false },
@@ -29,8 +33,8 @@ describe("the selection after React Flow's changes", () => {
   });
 
   test("keeps what the DAG does not draw where every change selects, as a click with Cmd or Ctrl does", () => {
-    const before: BoardObject[] = [{ block: "hidden" }, { option: "n_rows" }];
-    expect(selectionAfter(before, DRAWN, [{ id: "b:b", selected: true }])).toEqual([{ block: "hidden" }, { option: "n_rows" }, { block: "b" }]);
+    const before: BoardObject[] = [{ block: "hidden" }, { option: N_ROWS }];
+    expect(selectionAfter(before, DRAWN, [{ id: "b:b", selected: true }])).toEqual([{ block: "hidden" }, { option: N_ROWS }, { block: "b" }]);
   });
 
   test("of a rectangle keeps only the links whose two nodes it covers", () => {
@@ -47,7 +51,7 @@ describe("the selection after React Flow's changes", () => {
 
 describe("a selection", () => {
   test("draws the nodes and the edges of its blocks, stacks and links", () => {
-    expect([...selectedIds([{ block: "a" }, { stack: "s1" }, { link: "ab" }, { option: "n_rows" }])]).toEqual(["b:a", "s:s1", "l:ab"]);
+    expect([...selectedIds([{ block: "a" }, { stack: "s1" }, { link: "ab" }, { option: N_ROWS }])]).toEqual(["b:a", "s:s1", "l:ab"]);
   });
 
   test("shows its block where it holds one block alone", () => {
