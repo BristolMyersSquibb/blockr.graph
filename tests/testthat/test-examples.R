@@ -1,13 +1,12 @@
 # End-to-end tests of the examples that blockr.graph ports from blockr.dag,
 # through shinytest2.
-# Each example is blockr.dag's script, changed as the migration notes say,
-# with a view of the dock that shows the DAG beside the panels of the blocks.
-# So each test opens the example's app, which the dock draws, and checks that
-# the DAG draws what the script gives.
+# Each example is blockr.dag's script, changed as the migration notes say.
+# Each test opens the example's app and checks that the DAG draws what the
+# script gives.
+# The apps run core's basic frontend in place of the dock, and the DAG as the
+# one other plugin.
 
 test_that("the example graph opens with its blocks at their positions", {
-
-  skip_if_not_installed("blockr.dock")
 
   app <- local_example_app("graph")
   wait_for_dag(app)
@@ -18,8 +17,6 @@ test_that("the example graph opens with its blocks at their positions", {
 })
 
 test_that("the example variadic opens laid out, with its stacks and links", {
-
-  skip_if_not_installed("blockr.dock")
 
   app <- local_example_app("variadic")
   wait_for_dag(app)
@@ -41,8 +38,6 @@ test_that("the example variadic opens laid out, with its stacks and links", {
 })
 
 test_that("the example empty opens with the DAG's line for an empty board", {
-
-  skip_if_not_installed("blockr.dock")
 
   app <- local_example_app("empty")
 

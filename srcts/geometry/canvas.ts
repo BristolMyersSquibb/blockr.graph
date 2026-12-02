@@ -3,7 +3,7 @@
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#nodes).
 // Placing, making room and laying out all work from these boxes.
 //
-// - A block's node is its mark with its name below it, centred at the
+// - A block's node is its block icon with its name below it, centred at the
 //   block's position.
 // - An expanded stack has a head: the row with the stack's name and a
 //   chevron, which is the button that collapses the stack, at the top of the

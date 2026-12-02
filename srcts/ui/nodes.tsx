@@ -1,16 +1,16 @@
-// The DAG's nodes: a block, with its mark, its name below it, its status dot
-// and its handles, and a stack, as a box behind its blocks or as the small box
-// of a collapsed stack or of a stack that holds no block
+// The DAG's nodes: a block, with its block icon, its name below it, its status
+// dot and its handles, and a stack, as a box behind its blocks or as the small
+// box of a collapsed stack or of a stack that holds no block
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#nodes).
 //
-// - The mark is core's, 32 px across: the icon of the class's entry in the
-//   block registry on a tint of its category's colour, which core's variables
-//   give, as --bc-color-category-transform. A class that the registry lacks
-//   takes the colour of a class without a category, and no icon.
-// - The status dot sits on the mark's lower right corner, filled or a ring,
-//   in core's colour of the status that it reads, with its tooltip
-//   (./status-dot.ts). It follows the scheduler and the notifications of
-//   CoreApi, and the DAG demands no block for it.
+// - The block icon is core's BlockIcon, 32 px across: the icon of the class's
+//   entry in the block registry on a tint of its category's colour
+//   (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.8#the-block-icon-and-the-status-dot).
+//   It names no class in a tooltip, and a screen reader skips it.
+// - The status dot is core's StatusDot, on the block icon's lower right
+//   corner, which no handle comes near (./elements.ts). It follows the
+//   scheduler and the notifications of CoreApi, and the DAG demands no block
+//   for it.
 // - A handle sits where the node gives it (./elements.ts). While the pointer
 //   is over a handle, the handle grows and takes the accent colour, the link
 //   that feeds it shows as it does while the pointer is over the link, and
@@ -22,9 +22,9 @@
 //   { block: "b", input: "" }, whatever the selection holds, since no
 //   selection holds an input. A right click on a result's handle opens the
 //   block's menu, as on the rest of the node.
-// - Where more handles share a side than fit on the mark at full distance,
-//   they crowd it, and the side spreads out while the pointer is over one of
-//   them, so that each one is easy to hit (./graph.tsx).
+// - Where more handles share a side than fit on the block icon at full
+//   distance, they crowd it, and the side spreads out while the pointer is
+//   over one of them, so that each one is easy to hit (./graph.tsx).
 // - A stack draws in the colour that core keeps on it, or in the colour of
 //   borders where it has none, a default of the DAG's own. An expanded stack
 //   draws its head where the stack style places it (./elements.ts), at the
@@ -55,8 +55,8 @@
 //   under the pointer. The DAG drops that double click, which would zoom the
 //   canvas in, or collapse or expand a stack again.
 
-import type { BlockId, RegistryEntry, Target } from "@blockr/core";
-import { useNotified, useStatus } from "@blockr/core/react";
+import type { BlockId, Target } from "@blockr/core";
+import { BlockIcon, StatusDot } from "@blockr/core/components";
 import { Button } from "@blockr/ui";
 import { memo } from "react";
 import type { CSSProperties, MouseEvent, ReactElement } from "react";
@@ -66,22 +66,11 @@ import { useGraph } from "./context.ts";
 import { HANDLE, positionOf } from "./elements.ts";
 import type { BlockNode, HandleSpec, StackNode } from "./elements.ts";
 import { objectOf } from "./ids.ts";
-import { statusDot } from "./status-dot.ts";
-import type { StatusDot } from "./status-dot.ts";
 import { Tip } from "./tip.tsx";
-
-// The category of a class that gives none, as R's registry names it.
-const UNCATEGORIZED = "uncategorized";
 
 // How long after a press on a stack's button the DAG drops a double click,
 // longer than a double click takes.
 const DOUBLE_CLICK = 500;
-
-// The category of a class, or uncategorized where it gives none or the
-// registry lacks the class.
-export function categoryOf(entry: RegistryEntry | undefined): string {
-  return entry === undefined || entry.category === "" ? UNCATEGORIZED : entry.category;
-}
 
 // React Flow draws a node again whenever the DAG gives it a new node, which the
 // DAG makes anew on every change, as on every step of a drag, so each node
@@ -97,7 +86,7 @@ function sameNode(a: Readonly<NodeProps<BlockNode | StackNode>>, b: Readonly<Nod
 }
 
 // Whether two values of plain data are equal, those that are the same object
-// at once, as the entry of a class in the block registry.
+// at once, as the registry id of a block's class, which core makes once.
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => sameValue(item, b[i]));
@@ -111,39 +100,17 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 function DrawnBlock({ id, data, selected }: NodeProps<BlockNode>): ReactElement {
   const { core } = useGraph();
-  const status = useStatus(core, data.block);
-  const notified = useNotified(core, { block: data.block });
-  const dot = statusDot(status, notified);
   return (
     <div className="blockr-graph-block" data-selected={selected ? "" : undefined}>
-      <span className="blockr-graph-mark-frame">
-        <span
-          className="blockr-graph-mark"
-          data-category={categoryOf(data.entry)}
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: data.entry?.icon ?? "" }}
-        />
-        {dot === null ? null : <Dot dot={dot} />}
+      <span className="blockr-graph-block-icon-frame">
+        <BlockIcon core={core} registryId={data.registryId} size={32} />
+        <StatusDot core={core} block={data.block} className="blockr-graph-dot" />
       </span>
       <span className="blockr-graph-name">{data.name}</span>
       {data.handles.map((handle) => (
         <GraphHandle key={handle.id} node={id} handle={handle} />
       ))}
     </div>
-  );
-}
-
-function Dot({ dot }: { dot: StatusDot }): ReactElement {
-  return (
-    <Tip label={dot.tooltip}>
-      <span
-        className="blockr-graph-dot"
-        data-status={dot.status}
-        data-ring={dot.ring ? "" : undefined}
-        role="img"
-        aria-label={dot.tooltip}
-      />
-    </Tip>
   );
 }
 
