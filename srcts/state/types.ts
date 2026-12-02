@@ -1,5 +1,5 @@
 // The types of the DAG plugin's state, which the board holds at
-// /plugins/blockr.graph-graph_plugin
+// /plugins/blockr.graph/graph_plugin
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.1#the-state).
 // The build generates the JSON Schema of the state from GraphState and writes
 // it beside the DAG's module, as inst/js/graph.schema.json.
@@ -16,7 +16,7 @@ import type { BlockId, StackId } from "@blockr/core";
 
 /** The state of the Workflow, which draws the board as a directed acyclic graph of its blocks and the links between them: where each block sits on the canvas, what the DAG keeps about stacks, and how it arranges the board. */
 export type GraphState = {
-  /** Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its mark and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run blockr.graph-relayout before placing blocks by hand. */
+  /** Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its mark and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run the command { "package": "blockr.graph", "id": "relayout" } before placing blocks by hand. */
   readonly positions: Readonly<Record<BlockId, Point>>;
   /** What the DAG keeps about a stack, by the stack's id, for a stack that holds no block, or one with blocks that the DAG shows collapsed. A stack that holds blocks and shows expanded has no entry. */
   readonly stacks: Readonly<Record<StackId, StackEntry>>;
@@ -59,7 +59,7 @@ export type Move = {
   readonly to: Point;
 };
 
-/** How the DAG arranges the board. Changing the direction or the spacing through blockr.graph-relayout lays the whole board out again. */
+/** How the DAG arranges the board. Changing the direction or the spacing through the command { "package": "blockr.graph", "id": "relayout" } lays the whole board out again. */
 export type Layout = {
   /** The way that the board runs: TB from top to bottom, or LR from left to right. */
   readonly direction: "TB" | "LR";
@@ -74,4 +74,6 @@ export type Layout = {
    * @exclusiveMinimum 0
    */
   readonly snap_size: number;
+  /** How the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds each of them and bends around every block that the stack does not hold, hull draws the convex hull of them with round corners, and box draws the box around them. Each holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the bubble, the hull or the box. So switching the style moves the blocks that a stack's new bubble, hull or box covers out of it, as switching from bubble to box moves the blocks that lie in a stack's box, beside its bubble. */
+  readonly stack_style: "bubble" | "hull" | "box";
 };

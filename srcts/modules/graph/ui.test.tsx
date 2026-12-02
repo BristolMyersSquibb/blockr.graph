@@ -13,9 +13,11 @@
 import type { CoreApi, JsonBoard } from "@blockr/core";
 import { HELLO, stubCore } from "@blockr/core/stubs";
 import type { StubCore } from "@blockr/core/stubs";
+import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rowTexts, step, type } from "@blockr/ui/stubs";
 import { act } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BLOCK_HEIGHT, blockWidth } from "../../geometry/index.ts";
+import { loadDagre } from "../../layout/index.ts";
 import { defaultState, GRAPH } from "../../state/index.ts";
 import type { GraphState } from "../../state/index.ts";
 import * as graph from "./index.ts";
@@ -49,7 +51,7 @@ function helloWith(state: Partial<GraphState> | undefined, lock = HELLO.lock, wi
       blocks,
       links,
       stacks,
-      plugins: state === undefined ? {} : { [GRAPH]: { state: { ...defaultState, ...state }, version: 1 } },
+      plugins: state === undefined ? {} : { [GRAPH.package]: { [GRAPH.id]: { state: { ...defaultState, ...state }, version: 1 } } },
     },
   };
   return {
@@ -57,7 +59,10 @@ function helloWith(state: Partial<GraphState> | undefined, lock = HELLO.lock, wi
     lock,
     board: json,
     packages: { ...HELLO.packages, "blockr.graph": "0.2.0" },
-    plugins: { ...HELLO.plugins, [GRAPH]: { name: "Workflow", version: 1, options: [], module: "blockr.graph/js/graph.js" } },
+    plugins: [
+      ...HELLO.plugins,
+      { package: "blockr.graph", id: "graph_plugin", name: "Workflow", version: 1, options: [], module: "blockr.graph/js/graph.js" },
+    ],
   };
 }
 
@@ -76,15 +81,19 @@ afterEach(() => {
 });
 
 // The DAG's UI mounted in an element of the page, as a frontend places it, in
-// an app whose other modules are those given beside core's.
-async function mounted(hello: HelloReply = helloWith({ positions: POSITIONS }), modules: Readonly<Record<string, unknown>> = {}): Promise<Mounted> {
-  const stub = await act(() => stubCore({ hello, modules: { [GRAPH]: graph, ...modules } }));
+// an app whose other modules are those given beside core's, by package and
+// then by id.
+async function mounted(
+  hello: HelloReply = helloWith({ positions: POSITIONS }),
+  offered: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {},
+): Promise<Mounted> {
+  const stub = await act(() => stubCore({ hello, offered: { [GRAPH.package]: { [GRAPH.id]: graph }, ...offered } }));
   stops.push(stub.stop);
   const el = document.createElement("div");
   document.body.append(el);
   let end = (): void => undefined;
   await act(async () => {
-    end = stub.core.mountPlugin(el, GRAPH);
+    end = stub.core.mountPlugin(el, stub.core.id(GRAPH.package, GRAPH.id));
     await stub.settled();
   });
   stops.push(() => {
@@ -120,13 +129,6 @@ async function click(target: Element, init: MouseEventInit = {}): Promise<void> 
   });
 }
 
-async function press(button: HTMLElement): Promise<void> {
-  await act(async () => {
-    button.click();
-    await Promise.resolve();
-  });
-}
-
 function button(el: HTMLElement, label: string): HTMLElement {
   const found = el.querySelector<HTMLElement>(`button[aria-label="${label}"]`);
   if (found === null) throw new Error(`No button ${label}`);
@@ -148,30 +150,38 @@ describe("the DAG's canvas", () => {
     expect(a.querySelector(".blockr-graph-dot")?.getAttribute("data-status")).toMatch(/^(ready|unevaluated|stale|waiting|invalid|failed)$/);
   });
 
-  test("draws a stack in a default colour of its own where core keeps none on it, with its name", async () => {
+  test("draws a stack in a default colour of its own where core keeps none on it, with its name in its head above the links", async () => {
     const { el } = await mounted();
     const s1 = nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack");
     expect(s1?.dataset.shows).toBe("expanded");
-    expect(s1?.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bc-color-border-default)");
-    expect(s1?.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
+    expect(s1?.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
+    const head = button(el, "Collapse Input");
+    expect(head.closest(".react-flow__viewport-portal")).not.toBeNull();
+    expect(head.style.getPropertyValue("--blockr-graph-stack-color")).toBe("var(--bk-color-border)");
+    expect(head.querySelector(".blockr-graph-stack-name")?.textContent).toBe("Input");
   });
 
   test("draws no node for a block until the class's start gives it a position", async () => {
+    // The class's start lays the board out once dagre has loaded. Loaded
+    // before the module mounts, dagre lets start do so within the act() of
+    // the mount, so that React draws the nodes there, and not in a task that
+    // no act() wraps, which React would warn about.
+    await loadDagre();
     const { el, core } = await mounted(helloWith(undefined));
     await vi.waitFor(() => {
       expect(nodeIds(el)).toHaveLength(7);
     });
-    const { positions } = core.store.board().plugins[GRAPH] as GraphState;
+    const { positions } = core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState;
     expect(Object.keys(positions).sort()).toEqual(["a", "b", "c", "d", "e", "f"]);
   });
 
   test("follows every change of the board, whoever makes it", async () => {
     const { el, core } = await mounted();
-    await act(() => core.commands.run("blockr.core-remove_link", { id: "keen_finch" }));
+    await act(() => core.commands.run(core.id("blockr.core", "remove_link"), { id: "keen_finch" }));
     expect(edgeIds(el)).not.toContain("l:keen_finch");
-    await act(() => core.commands.run("blockr.core-remove_block", { id: "f" }));
+    await act(() => core.commands.run(core.id("blockr.core", "remove_block"), { id: "f" }));
     expect(nodeIds(el)).not.toContain("b:f");
-    await act(() => core.commands.run("blockr.graph-change_position", { positions: { d: { x: 600, y: 600 } } }));
+    await act(() => core.commands.run(core.id("blockr.graph", "change_position"), { positions: { d: { x: 600, y: 600 } } }));
     // React Flow places the node by its top left corner, half its size from
     // the block's position.
     const [left, top] = [600 - blockWidth("Wide sepals") / 2, 600 - BLOCK_HEIGHT / 2];
@@ -250,7 +260,7 @@ describe("a stack", () => {
     await vi.waitFor(() => {
       expect(nodeIds(el)).toEqual(["b:c", "b:d", "b:e", "b:f", "s:s1"]);
     });
-    expect((core.store.board().plugins[GRAPH] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
     expect(nodeOf(el, "s:s1").querySelector(".blockr-graph-stack-count")?.textContent).toBe("2 blocks");
     // The links from a and b to blocks outside the stack end on its box.
     const ends = [...el.querySelectorAll<HTMLElement>(".react-flow__edge")].map((edge) => edge.getAttribute("aria-label"));
@@ -264,13 +274,34 @@ describe("a stack", () => {
     });
   });
 
-  test("collapses through the button on its box", async () => {
+  test("collapses through a press on its head, and expands through a press on its name in its collapsed box", async () => {
     const { el, core } = await mounted();
-    await press(button(el, "Collapse Input"));
+    expect(button(el, "Collapse Input").textContent).toBe("Input");
+    await pointerPress(button(el, "Collapse Input"));
     await vi.waitFor(() => {
-      expect((core.store.board().plugins[GRAPH] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
+      expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
     });
-    expect(button(el, "Expand Input")).toBeDefined();
+    const name = button(el, "Expand Input");
+    expect(name.textContent).toBe("Input");
+    expect(name.closest(".blockr-graph-stack-title")).toBe(nodeOf(el, "s:s1").querySelector(".blockr-graph-stack-title"));
+    await pointerPress(name);
+    await vi.waitFor(() => {
+      expect(nodeIds(el)).toHaveLength(7);
+    });
+    expect(nodeOf(el, "s:s1").querySelector<HTMLElement>(".blockr-graph-stack")?.dataset.shows).toBe("expanded");
+  });
+
+  test("drops the double click that a press on its head starts, whose second click lands on its collapsed box", async () => {
+    const { el, core } = await mounted();
+    await pointerPress(button(el, "Collapse Input"));
+    await vi.waitFor(() => {
+      expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
+    });
+    await act(async () => {
+      nodeOf(el, "s:s1").dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toMatchObject({ collapsed: 1 });
   });
 });
 
@@ -296,7 +327,7 @@ describe("a handle", () => {
     // Three more links into the variadic block e, all from above it, crowd
     // the top of its mark with six handles.
     for (const from of ["a", "c", "f"]) {
-      await act(() => core.commands.run("blockr.core-add_link", { from, to: "e" }));
+      await act(() => core.commands.run(core.id("blockr.core", "add_link"), { from, to: "e" }));
     }
     const lefts = () =>
       [...nodeOf(el, "b:e").querySelectorAll<HTMLElement>('.react-flow__handle[data-handlepos="top"]')].map((handle) => parseFloat(handle.style.left));
@@ -337,56 +368,56 @@ describe("a handle", () => {
 });
 
 describe("search and the outline", () => {
-  function rows(el: HTMLElement): string[] {
-    return [...el.querySelectorAll<HTMLElement>(".blockr-graph-search [role=row]")].map((row) => row.textContent.trim());
-  }
-
-  async function type(input: HTMLInputElement, text: string): Promise<void> {
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, text);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      await Promise.resolve();
-    });
+  // The panel of search and the outline.
+  function searchPanel(el: HTMLElement): HTMLElement {
+    return find(el, ".blockr-graph-search");
   }
 
   function field(el: HTMLElement): HTMLInputElement {
-    const input = el.querySelector<HTMLInputElement>(".blockr-graph-search input");
-    if (input === null) throw new Error("No search field");
-    return input;
+    return find(searchPanel(el), "input", HTMLInputElement);
   }
 
-  function row(el: HTMLElement, text: string): HTMLElement {
-    const found = [...el.querySelectorAll<HTMLElement>(".blockr-graph-search [role=row]")].find((each) => each.textContent.trim() === text);
-    if (found === undefined) throw new Error(`No row ${text}`);
-    return found;
+  // Types the text into the field of search, as a user does.
+  async function search(el: HTMLElement, text: string): Promise<void> {
+    await step(() => {
+      type(field(el), text);
+    });
+  }
+
+  // Waits until the pick has moved the view and selected the block, inside
+  // act(), since the DAG draws the selection once the view has moved.
+  async function untilSelected(core: CoreApi, block: { block: string }): Promise<void> {
+    await act(() =>
+      vi.waitFor(() => {
+        expect(core.selection.get()).toEqual([block]);
+      }),
+    );
   }
 
   test("lists each stack with its blocks, and then the blocks in no stack, as the toolbar's button opens it", async () => {
     const { el } = await mounted();
     expect(el.querySelector(".blockr-graph-search")).toBeNull();
-    await press(button(el, "Search blocks"));
+    await pointerPress(button(el, "Search blocks"));
     expect(el.querySelector(".blockr-graph-search-heading")?.textContent).toBe("Board contents");
-    expect(rows(el)).toEqual(["Input (2)", "Iris", "Head", "Merge", "Wide sepals", "Bind", "Scatter"]);
+    expect(rowTexts(searchPanel(el))).toEqual(["Input (2)", "Iris", "Head", "Merge", "Wide sepals", "Bind", "Scatter"]);
   });
 
   test("narrows to the stacks and the blocks whose name or id holds what the user types", async () => {
     const { el } = await mounted();
-    await press(button(el, "Search blocks"));
-    await type(field(el), "in");
-    expect(rows(el)).toEqual(["Input (2)", "Bind"]);
-    await type(field(el), "zzz");
+    await pointerPress(button(el, "Search blocks"));
+    await search(el, "in");
+    expect(rowTexts(searchPanel(el))).toEqual(["Input (2)", "Bind"]);
+    await search(el, "zzz");
     expect(el.querySelector(".blockr-graph-search-none")?.textContent).toBe("No block or stack matches.");
   });
 
   test("selects and shows the block that the user picks, and closes", async () => {
     const { el, core } = await mounted();
     const show = vi.spyOn(core, "show");
-    await press(button(el, "Search blocks"));
-    await type(field(el), "merge");
-    await click(row(el, "Merge"));
-    await vi.waitFor(() => {
-      expect(core.selection.get()).toEqual([{ block: "c" }]);
-    });
+    await pointerPress(button(el, "Search blocks"));
+    await search(el, "merge");
+    await pointerPress(rowOf(searchPanel(el), "Merge"));
+    await untilSelected(core, { block: "c" });
     expect(show).toHaveBeenCalledWith({ block: "c" });
     expect(el.querySelector(".blockr-graph-search")).toBeNull();
   });
@@ -394,21 +425,19 @@ describe("search and the outline", () => {
   test("expands the collapsed stack of the block that the user picks first", async () => {
     const collapsed = { s1: { collapsed: 1, moved: { positions: {}, stacks: {} } } };
     const { el, core } = await mounted(helloWith({ positions: POSITIONS, stacks: collapsed }));
-    await press(button(el, "Search blocks"));
+    await pointerPress(button(el, "Search blocks"));
     // The outline shows the stack folded, as the canvas does.
-    expect(rows(el)).toEqual(["Input (2)", "Merge", "Wide sepals", "Bind", "Scatter"]);
-    await type(field(el), "head");
-    await click(row(el, "Head"));
-    await vi.waitFor(() => {
-      expect(core.selection.get()).toEqual([{ block: "b" }]);
-    });
-    expect((core.store.board().plugins[GRAPH] as GraphState).stacks.s1).toBeUndefined();
+    expect(rowTexts(searchPanel(el))).toEqual(["Input (2)", "Merge", "Wide sepals", "Bind", "Scatter"]);
+    await search(el, "head");
+    await pointerPress(rowOf(searchPanel(el), "Head"));
+    await untilSelected(core, { block: "b" });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks.s1).toBeUndefined();
     expect(nodeIds(el)).toContain("b:b");
   });
 
   test("closes on Escape", async () => {
     const { el } = await mounted();
-    await press(button(el, "Search blocks"));
+    await pointerPress(button(el, "Search blocks"));
     await act(async () => {
       el.querySelector(".blockr-graph-search")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       await Promise.resolve();
@@ -422,31 +451,32 @@ describe("search and the outline", () => {
 // removes a block that the board does not hold, and Probe, on a link, a block
 // or the board, whose advanced action shows its target as text, with a button
 // that renames block f through its done().
-const TESTER = "blockr.test-tester_plugin";
+// Its board actions define their ids alone, which core registers under the
+// package of the class, blockr.test, and name core's commands by core.id().
 const tester = {
   api: 1,
   default: {
     boardActions: [
       {
-        id: "blockr.test-break_action",
+        id: "break_action",
         label: "Break",
         on: ["board"],
         category: "edit",
-        run: () => [{ id: "blockr.core-remove_block", args: { id: "zz" } }],
+        run: (_board: unknown, _target: unknown, core: CoreApi) => [{ id: core.id("blockr.core", "remove_block"), args: { id: "zz" } }],
       },
       {
-        id: "blockr.test-probe_action",
+        id: "probe_action",
         label: "Probe",
         on: ["link", "block", "board"],
         category: "edit",
         advanced: {
-          render({ el, target, done }: { el: HTMLElement; target: unknown; done: (calls?: unknown[]) => Promise<void> }) {
+          render({ el, target, core, done }: { el: HTMLElement; target: unknown; core: CoreApi; done: (calls?: unknown[]) => Promise<void> }) {
             const shown = document.createElement("p");
             shown.textContent = JSON.stringify(target);
             const apply = document.createElement("button");
             apply.textContent = "Apply";
             apply.addEventListener("click", () => {
-              void done([{ id: "blockr.core-change_block", args: { id: "f", name: "Renamed" } }]);
+              void done([{ id: core.id("blockr.core", "change_block"), args: { id: "f", name: "Renamed" } }]);
             });
             el.append(shown, apply);
             return () => {
@@ -463,8 +493,11 @@ const tester = {
 // the tests as well.
 function mountedWithTester(): Promise<Mounted> {
   const hello = helloWith({ positions: POSITIONS });
-  const plugins = { ...hello.plugins, [TESTER]: { name: "Tester", version: 1, options: [], module: "blockr.test/js/tester.js" } };
-  return mounted({ ...hello, plugins }, { [TESTER]: tester });
+  const plugins = [
+    ...hello.plugins,
+    { package: "blockr.test", id: "tester_plugin", name: "Tester", version: 1, options: [], module: "blockr.test/js/tester.js" },
+  ];
+  return mounted({ ...hello, plugins }, { "blockr.test": { tester_plugin: tester } });
 }
 
 async function rightClick(target: Element, at = { x: 50, y: 60 }): Promise<void> {
@@ -553,7 +586,7 @@ describe("a right click", () => {
     // The point on the canvas under the right click, through the view's pan
     // and zoom, which the DAG keeps for the page from an earlier test.
     const [x = 0, y = 0, zoom = 1] = (el.querySelector<HTMLElement>(".react-flow__viewport")?.style.transform.match(/-?[\d.]+/g) ?? []).map(Number);
-    expect((core.store.board().plugins[GRAPH] as GraphState).stacks[added ?? ""]).toEqual({ x: (700 - x) / zoom, y: (650 - y) / zoom });
+    expect((core.store.board().plugins[GRAPH.package]?.[GRAPH.id] as GraphState).stacks[added ?? ""]).toEqual({ x: (700 - x) / zoom, y: (650 - y) / zoom });
   });
 
   test("on the canvas of a locked board offers only what the lock leaves", async () => {
@@ -620,12 +653,9 @@ describe("the toolbar", () => {
 
   test("pops out the board actions of its +, and triggers the one that the user picks", async () => {
     const { el, core, stub } = await mounted();
-    await press(button(el, "Add to the board"));
-    const items = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]")];
-    expect(items().map((item) => item.textContent.trim())).toEqual(["Add block", "Create link", "Create stack"]);
-    const stack = items().find((item) => item.textContent.trim() === "Create stack");
-    if (stack === undefined) throw new Error("No item Create stack");
-    await click(stack);
+    await pointerPress(button(el, "Add to the board"));
+    expect(menuItems(openMenu("Add to the board"))).toEqual(["Add block", "Create link", "Create stack"]);
+    await pointerPress(menuItem(openMenu("Add to the board"), "Create stack"));
     // Create stack's quick action opens at the +, with the name of the stack.
     await vi.waitFor(() => {
       expect(stub.menu()?.level()?.rows.map((row) => row.label)).toEqual(["Name"]);
@@ -646,7 +676,7 @@ describe("the toolbar", () => {
       return new DOMRect(0, 0, 0, 0);
     });
     const trigger = vi.spyOn(core.boardActions, "trigger");
-    await press(button(el, "Layout"));
+    await pointerPress(button(el, "Layout"));
     // Core's menu hangs 4 px below its anchor, so its top lies at 196, 4 px
     // above the button's, as the toolbar's top lies 4 px above its first
     // button's, and 8 px to the right of the toolbar.
@@ -658,12 +688,12 @@ describe("the toolbar", () => {
 
   test("opens a board action's quick action, and runs one that asks nothing", async () => {
     const { el, core, stub } = await mounted();
-    await press(button(el, "Layout"));
+    await pointerPress(button(el, "Layout"));
     expect(stub.menu()?.level()?.title).toBe("Layout");
     act(() => {
       core.selection.set([{ block: "f" }]);
     });
-    await press(button(el, "Remove"));
+    await pointerPress(button(el, "Remove"));
     await vi.waitFor(() => {
       expect(names(core)).not.toContain("Scatter");
     });
@@ -676,7 +706,7 @@ describe("the keys", () => {
     act(() => {
       core.selection.set([{ block: "f" }]);
     });
-    await press(button(el, "Search blocks"));
+    await pointerPress(button(el, "Search blocks"));
     const field = el.querySelector(".blockr-graph-search input");
     if (field === null) throw new Error("No search field");
     await keyDown(field, { key: "Backspace" });
@@ -816,7 +846,7 @@ describe("the panel of advanced actions", () => {
     expect(panel(el)).toBeNull();
     expect(document.activeElement).toBe(frameOf(el));
     await probe(el, stub);
-    await press(button(el, "Pin"));
+    await pointerPress(button(el, "Pin"));
     await keyDown(frameOf(el), { key: "Escape" });
     expect(panel(el)).not.toBeNull();
   });
@@ -833,17 +863,31 @@ describe("the panel of advanced actions", () => {
     expect(panel(el)).toBeNull();
   });
 
-  test("once pinned, mounts an advanced action drawn in React afresh on the block that the user selects", async () => {
-    const { el, core, stub } = await mounted();
+  test("mounts an advanced action once React has drawn the panel, since core's forms draw with flushSync(), so that React logs no error", async () => {
+    const { el, stub } = await mounted();
     room();
+    const error = vi.spyOn(console, "error");
     await rightClick(nodeOf(el, "b:c"));
-    act(() => {
+    await step(() => {
       void stub.menu()?.pick("Edit inputs");
     });
     await vi.waitFor(() => {
       expect(panel(el)?.textContent).toContain('The inputs of the block "Merge".');
     });
-    await press(button(el, "Pin"));
+    expect(error).not.toHaveBeenCalledWith(expect.stringMatching(/^flushSync was called/));
+  });
+
+  test("once pinned, mounts an advanced action drawn in React afresh on the block that the user selects", async () => {
+    const { el, core, stub } = await mounted();
+    room();
+    await rightClick(nodeOf(el, "b:c"));
+    await step(() => {
+      void stub.menu()?.pick("Edit inputs");
+    });
+    await vi.waitFor(() => {
+      expect(panel(el)?.textContent).toContain('The inputs of the block "Merge".');
+    });
+    await pointerPress(button(el, "Pin"));
     await act(async () => {
       core.selection.set([{ block: "d" }]);
       await Promise.resolve();
@@ -866,14 +910,14 @@ describe("the panel of advanced actions", () => {
     await vi.waitFor(() => {
       expect(panel(el)).not.toBeNull();
     });
-    await press(button(el, "Pin"));
-    act(() => {
+    await pointerPress(button(el, "Pin"));
+    await step(() => {
       core.selection.set([{ link: "bc" }]);
     });
     expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
     // A selection of several, or of an object that the board action is not
     // on, changes nothing.
-    act(() => {
+    await step(() => {
       core.selection.set([{ stack: "s1" }]);
     });
     expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
@@ -882,7 +926,7 @@ describe("the panel of advanced actions", () => {
       expect(names(core)).toContain("Renamed");
     });
     expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
-    await press(button(el, "Close"));
+    await pointerPress(button(el, "Close"));
     expect(panel(el)).toBeNull();
   });
 });

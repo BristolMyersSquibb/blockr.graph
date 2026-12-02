@@ -24,12 +24,14 @@ Suggests:
     shinytest2,
     chromote,
     yyjsonr,
+    blockr.dock (>= 0.2.1),
     knitr,
     rmarkdown,
     quarto
-VignetteBuilder: quarto
 Remotes:
-    BristolMyersSquibb/blockr.core@js-state
+    BristolMyersSquibb/blockr.core@js-state,
+    BristolMyersSquibb/blockr.dock@js-state
 Config/testthat/edition: 3
+VignetteBuilder: quarto
 URL: https://bristolmyerssquibb.github.io/blockr.graph/
 Config/roxygen2/version: 8.1.0

@@ -41,7 +41,7 @@ export function points(description: string): JsonSchema {
 
 // A setting of the layout, as the state's schema has it, with a description
 // of its own.
-export function setting(name: "direction" | "spacing" | "placement" | "snap" | "snap_size", description: string): JsonSchema {
+export function setting(name: "direction" | "spacing" | "placement" | "snap" | "snap_size" | "stack_style", description: string): JsonSchema {
   const layout = DEFINITIONS.Layout;
   const properties = isObject(layout) ? layout.properties : undefined;
   const property = isObject(properties) ? properties[name] : undefined;

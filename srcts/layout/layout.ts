@@ -15,15 +15,23 @@
 // edges, so it is given the stacks, the blocks and the links in the order
 // that the board holds them, and the same board gives the same positions
 // wherever the DAG runs.
-// The DAG draws a stack's box around its blocks with STACK_PADDING, which
-// lies within the box that dagre gives the cluster and keeps one gap from
-// the nodes and the boxes beside it, so the spacing needs no tuning around
-// a padding that dagre does not know.
+// The DAG draws a stack's shape around its blocks with STACK_PADDING, within
+// the box around them with that padding, which lies within the box that
+// dagre gives the cluster and keeps one gap from the nodes and the boxes
+// beside it, so the spacing needs no tuning around a padding that dagre does
+// not know.
+// The head of each expanded stack sits on the top edge of the padding,
+// around its topmost block under the stack styles bubble and hull and around
+// all its blocks under box, and so lies above that padding, where dagre leaves less
+// room than the gap, since it knows nothing of the head. So once dagre has
+// laid the board out, the DAG makes room around each expanded stack in turn,
+// in the order that the board holds them (../room).
 
 import type { BlockId, StackId } from "@blockr/core";
 import type { EdgeLabel, GraphLabel, NodeLabel } from "@dagrejs/dagre";
-import { BLOCK_HEIGHT, blockWidth, expandedBox, gapOf, STACK_HEIGHT, STACK_WIDTH, stackOf } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, changed, expandedBox, gapOf, merged, STACK_HEIGHT, STACK_WIDTH, stackOf } from "../geometry/index.ts";
 import type { Canvas, Changes } from "../geometry/index.ts";
+import { clearEach } from "../room/index.ts";
 import type { Layout, Point } from "../state/index.ts";
 import type { Dagre } from "./load.ts";
 
@@ -89,7 +97,9 @@ export function layOut(dagre: Dagre, canvas: Canvas, settings: Settings): Change
       if (point !== undefined) positions[block] = { x: point.x + dx, y: point.y + dy };
     }
   }
-  return { positions, points };
+  const laid = { positions, points };
+  const expanded = Object.entries(board.stacks).flatMap(([id, stack]) => (stack.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []));
+  return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: new Set(), stacks: new Set() }, gap));
 }
 
 // The ids of dagre's nodes, apart for blocks and stacks, since an id is

@@ -7,15 +7,18 @@
 //   The nodes that the user moves are the exception: while a drag or a run of
 //   presses of the arrow keys lasts, the DAG keeps their new positions in its
 //   component alone (./moves.ts).
-// - As a drag ends, the DAG runs blockr.graph-change_position once, with
+// - As a drag ends, the DAG runs change_position of blockr.graph once, with
 //   every block and every stack without blocks that moved, so that a drag is
-//   one step. A block that the user drops on the box of another stack joins
-//   that stack through blockr.core-change_stack, in the same step, but on a
-//   locked board.
+//   one step.
+//   A drag changes no stack, so a block that the user drops on the shape or
+//   the box of another stack stays out of that stack (./moves.ts).
+//   While the drag lasts, the shapes of stacks do not keep clear of what it
+//   moves, so that the shapes that it passes over stay as they are
+//   (../shape).
 // - A run of presses of the arrow keys becomes one step once the user pauses,
 //   or once the focus leaves the block.
 // - A drag from a result to an input, or from an input to a result, draws a
-//   link through blockr.core-add_link. The DAG checks nothing while the user
+//   link through add_link of blockr.core. The DAG checks nothing while the user
 //   drags, and shows why the command was refused where the user dropped the
 //   link, taking the command's notifications so that core raises none. A link
 //   dropped on a variadic block's place that a link holds adds nothing, and
@@ -25,7 +28,7 @@
 //   the link came from, through their roles, append_block_role and
 //   prepend_block_role, so that a board action that the app picks for either
 //   plays it here too. The new block starts at the drop (./actions.ts).
-// - A double click on a stack's box collapses or expands the stack.
+// - A double click on a stack's shape or box collapses or expands the stack.
 // - A right click on a node, a link, a stack or the canvas opens that
 //   object's menu of board actions, at the pointer, or the selection's menu
 //   where the object is one of several that the user selected, and so does a
@@ -38,8 +41,8 @@
 //   at 100%, once the board's blocks have positions, and keeps the zoom and
 //   the pan for the page (./view.ts). It fits the view again once the user
 //   lays the board out again through Layout, which tells the canvas through
-//   ../actions, as the canvas cannot tell a step of blockr.graph-relayout from
-//   another step.
+//   ../actions, as the canvas cannot tell a step of relayout of blockr.graph
+//   from another step.
 // - React Flow's props are set as the notes of Drawing the DAG give them:
 //   selectNodesOnDrag off, so that a drag selects nothing; edgesFocusable off,
 //   so that the first Tab reaches a block rather than every link first;
@@ -48,7 +51,7 @@
 //   corner rather than its centre, and snaps drags and the arrow keys itself
 //   (./moves.ts).
 
-import type { BlockId, BoardObject, CommandCall, LinkId, Notification } from "@blockr/core";
+import type { BoardObject, CommandCall, LinkId, Notification } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { MouseEvent as ReactMouseEvent, ReactElement } from "react";
@@ -65,7 +68,7 @@ import type { Drawing, GraphEdge, GraphNode } from "./elements.ts";
 import { blockNode, objectOf } from "./ids.ts";
 import { LinkView } from "./link.tsx";
 import { canvasDrop, linkDrop } from "./links.ts";
-import { centreOf, dragMoves, joins, keyMoves, movesBatch, NO_MOVES } from "./moves.ts";
+import { centreOf, dragMoves, keyMoves, movesBatch, NO_MOVES } from "./moves.ts";
 import { BlockNodeView, StackNodeView } from "./nodes.tsx";
 import { menuTarget, sameSelection, selectedIds, selectionAfter, shownBlock } from "./selection.ts";
 import type { SelectChange } from "./selection.ts";
@@ -127,13 +130,15 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
     movesRef.current = next;
     setMovesState(next);
   }, []);
+  // What the drag that goes on moves, until its step has run.
+  const [dragged, setDragged] = useState<Changes>(NO_MOVES);
 
   const base = useMemo(() => canvasOf(board, state), [board, state]);
   const canvas = useMemo(() => changed(base, moves), [base, moves]);
   const selected = useMemo(() => selectedIds(selection), [selection]);
   const { nodes, edges } = useMemo(
-    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread }),
-    [canvas, registry, layout, selected, hovered, locked, spread],
+    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread, dragging: dragged }),
+    [canvas, registry, layout, selected, hovered, locked, spread, dragged],
   );
 
   // The nodes and the edges drawn last, which the selection reads as it
@@ -162,9 +167,10 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         // Core has told the user why the store refused the step.
       } finally {
         setMoves(NO_MOVES);
+        setDragged(NO_MOVES);
       }
     },
-    [core, setMoves],
+    [core, setMoves, setDragged],
   );
 
   // Runs the moves of the arrow keys that the DAG has not run yet, unless a
@@ -176,8 +182,8 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
   const runKeys = useCallback(() => {
     clearTimeout(keyTimer.current);
     if (drag.current !== null || movesRef.current === NO_MOVES) return;
-    void runMoves(movesBatch(current(), movesRef.current));
-  }, [current, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
   useEffect(
     () => () => {
       clearTimeout(keyTimer.current);
@@ -215,13 +221,10 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
   );
 
   const endDrag = useCallback(() => {
-    const ended = drag.current;
+    if (drag.current === null) return;
     drag.current = null;
-    if (ended === null) return;
-    const now = movesRef.current;
-    const joined = locked ? new Map<BlockId, string>() : joins(ended.canvas, now, ended.from.keys());
-    void runMoves(movesBatch(current(), now, joined));
-  }, [current, locked, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
 
   // The selection's changes, which the DAG applies once React Flow has
   // reported every change of one gesture, those of the nodes and those of
@@ -269,7 +272,9 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         const from = lead === undefined ? undefined : dragging.from.get(lead);
         const to = lead === undefined ? undefined : moved.get(lead);
         if (from !== undefined && to !== undefined) {
-          setMoves(merged(dragging.pending, dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout)));
+          const byDrag = dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout);
+          setMoves(merged(dragging.pending, byDrag));
+          setDragged(byDrag);
         }
       } else if (moved.size > 0) {
         const now = movesRef.current;
@@ -282,7 +287,7 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         scheduleSelects();
       }
     },
-    [centre, current, layout, runKeys, scheduleSelects, setMoves],
+    [centre, current, layout, runKeys, scheduleSelects, setMoves, setDragged],
   );
 
   const onEdgesChange = useCallback(
@@ -321,7 +326,7 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
         return;
       }
       core.commands
-        .run("blockr.core-add_link", drop.add, "user", {
+        .run(core.id("blockr.core", "add_link"), drop.add, "user", {
           notifier: (notifications: readonly Notification[]) => {
             refuse(notifications.map((notification) => notification.message).join("\n"));
           },
@@ -402,7 +407,7 @@ export function Canvas({ hovered, spread, size, onRefusal }: CanvasProps): React
       onNodeDoubleClick={(_event, node) => {
         if (node.data.kind !== "stack" || node.data.shows === "empty") return;
         core.commands
-          .run("blockr.graph-collapse_stack", { stack: node.data.stack, collapsed: node.data.shows === "expanded" })
+          .run(core.id("blockr.graph", "collapse_stack"), { stack: node.data.stack, collapsed: node.data.shows === "expanded" })
           .catch(() => undefined);
       }}
       onPaneClick={() => {

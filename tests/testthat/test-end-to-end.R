@@ -34,32 +34,39 @@ test_that("the DAG takes core's dark mode in a container of the light mode", {
   app <- local_example_app("stacks")
   wait_for_dag(app)
 
-  # The dock's shell holds the DAG in the light mode of dockview's theme while
-  # core's mode is dark.
-  # The canvas then paints the dark mode's Canvas, and the toolbar is of the
-  # dark mode as well.
+  # The element that holds the DAG keeps the light mode while core's mode is
+  # dark.
+  # The DAG's element and its toolbar are then of the dark mode, and the
+  # toolbar draws in the colour of popover that blockr.ui's theme variables
+  # give the dark mode, which differs from that of the light mode.
   modes <- app$get_js(
     "(() => {
-      document.documentElement.setAttribute('data-bc-theme', 'dark');
+      const root = document.documentElement;
       const graph = document.querySelector('.blockr-graph');
+      const toolbar = document.querySelector('.blockr-graph-toolbar');
+      const painted = () => getComputedStyle(toolbar).backgroundColor;
+      root.setAttribute('data-bk-mode', 'light');
+      const light = painted();
+      root.setAttribute('data-bk-mode', 'dark');
       graph.parentElement.style.colorScheme = 'light';
       const probe = document.createElement('div');
-      probe.style.cssText = 'color-scheme: dark; background: Canvas';
+      probe.style.background = 'var(--bk-color-popover)';
       document.body.append(probe);
-      const dark = getComputedStyle(probe).backgroundColor;
+      const popover = getComputedStyle(probe).backgroundColor;
       probe.remove();
-      const toolbar = document.querySelector('.blockr-graph-toolbar');
       return {
         graph: getComputedStyle(graph).colorScheme,
         toolbar: getComputedStyle(toolbar).colorScheme,
-        painted: getComputedStyle(graph).backgroundColor === dark
+        popover: painted() === popover,
+        changed: painted() !== light
       };
     })()"
   )
 
   expect_identical(modes[["graph"]], "dark")
   expect_identical(modes[["toolbar"]], "dark")
-  expect_true(modes[["painted"]])
+  expect_true(modes[["popover"]])
+  expect_true(modes[["changed"]])
 })
 
 test_that("the DAG keeps where a drag moves a block once the drag ends", {
@@ -96,7 +103,7 @@ test_that("the DAG keeps where a drag moves a block once the drag ends", {
   )
 })
 
-test_that("a block dropped on another stack's box joins it in one step", {
+test_that("a block dropped on another stack's shape moves and joins no stack", {
 
   app <- local_example_app("stacks")
   wait_for_dag(app)
@@ -106,17 +113,57 @@ test_that("a block dropped on another stack's box joins it in one step", {
   drag_mouse(
     app,
     center_of(app, mark_js("head")),
-    center_of(app, stack_js("joins"))
+    shape_point(app, "cw")
   )
 
   wait_until(
-    function() "head" %in% app_stack_blocks(app, "joins"),
-    function() "head to join the stack Joins"
+    function() !identical(app_position(app, "head"), before),
+    function() "the DAG to keep the new position of head"
   )
 
-  expect_false(isTRUE(all.equal(app_position(app, "head"), before)))
+  # The step that moves the block holds no change of a stack.
+  expect_identical(app_stack_blocks(app, "joins"), c("bod", "cw", "joined"))
+})
 
-  # One undo takes back both the stack and the move.
+test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
+
+  app <- local_example_app("stacks")
+  wait_for_dag(app)
+
+  joins <- paste0(
+    "document.querySelector(",
+    "'.react-flow__node[data-id=\"s:joins\"] .blockr-graph-stack')"
+  )
+  style <- function() app$get_js(paste0(joins, ".dataset.style"))
+  expect_identical(style(), "bubble")
+
+  # Layout, on the DAG's toolbar, opens its menu, whose row Box sets the
+  # stack style.
+  click_at(
+    app,
+    center_of(
+      app,
+      "document.querySelector('.blockr-graph-toolbar [aria-label=Layout]')"
+    )
+  )
+  app$wait_for_js("document.querySelector('[role=menu]') !== null")
+  click_row(app, "Box")
+
+  wait_until(
+    function() identical(style(), "box"),
+    function() "the stack Joins to draw its box"
+  )
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "box")
+  expect_true(
+    app$get_js(
+      paste0(joins, ".querySelector('.blockr-graph-stack-shape') === null")
+    )
+  )
+  expect_identical(
+    app$get_js(paste0("getComputedStyle(", joins, ").borderTopStyle")),
+    "solid"
+  )
+
   click_at(
     app,
     center_of(
@@ -129,11 +176,10 @@ test_that("a block dropped on another stack's box joins it in one step", {
   )
 
   wait_until(
-    function() !"head" %in% app_stack_blocks(app, "joins"),
-    function() "the undo to take head out of the stack Joins"
+    function() identical(style(), "bubble"),
+    function() "the undo to draw the stack Joins as a shape again"
   )
-
-  expect_equal(app_position(app, "head"), before)
+  expect_identical(app_dag(app)[["layout"]][["stack_style"]], "bubble")
 })
 
 test_that("a link drawn to a variadic block's placeholder takes a place", {
@@ -196,8 +242,14 @@ test_that("a link dropped on the canvas appends a block at the drop", {
   wait_for_dag(app)
 
   # A spot at the canvas's lower left, which no node covers.
+  # It keeps 60 pixels from the canvas's edge, since React Flow pans the view
+  # while the user drags a link within 40 pixels of the edge.
+  # It lies at a whole pixel, as Chrome gives the page the pointer, while the
+  # DAG's element can sit at a fraction of a pixel, below the text of core's
+  # basic frontend.
+  # So the drop lands where the test reckons it.
   dag <- box_of(app, "document.querySelector('.blockr-graph')")
-  to <- c(x = dag[["x"]] + 60, y = dag[["y"]] + dag[["height"]] - 40)
+  to <- round(c(x = dag[["x"]] + 60, y = dag[["y"]] + dag[["height"]] - 60))
   expect_identical(
     app$get_js(
       paste0(
@@ -276,8 +328,9 @@ test_that("Ctrl+C and Ctrl+V paste the block near the middle, on nothing", {
   expect_identical(app_board(app)[["blocks"]][[added]][["name"]], "Dataset")
 
   # The view's middle lies in the box of the stack Joins, so the block lands
-  # at the free spot nearest the middle, whose node meets no other node, the
-  # box of a stack included.
+  # at the free spot nearest the middle, whose node meets no other node and
+  # no stack's shape. The shape takes the pointer, so the points of the
+  # pasted node that lie in it find it among the elements under them.
   expect_lte(sqrt(sum((app_position(app, added) - middle)^2)), 250)
   met <- app$get_js(
     sprintf(
@@ -287,11 +340,24 @@ test_that("Ctrl+C and Ctrl+V paste the block near the middle, on nothing", {
         ];
         const box = (n) => n.getBoundingClientRect();
         const pasted = box(nodes.find((n) => n.dataset.id === 'b:%s'));
-        return nodes.filter((n) => n.dataset.id !== 'b:%s').filter((n) => {
+        const boxed = nodes.filter((n) => n.dataset.id !== 'b:%s').filter(
+          (n) => n.querySelector('.blockr-graph-stack-shape') === null
+        ).filter((n) => {
           const r = box(n);
           return r.left < pasted.right && pasted.left < r.right &&
             r.top < pasted.bottom && pasted.top < r.bottom;
         }).map((n) => n.dataset.id);
+        const shaped = [0, 0.5, 1].flatMap((i) => [0, 0.5, 1].flatMap((j) =>
+          document.elementsFromPoint(
+            pasted.left + i * pasted.width,
+            pasted.top + j * pasted.height
+          ).flatMap((el) => {
+            const shape = el.closest('.blockr-graph-stack-shape');
+            return shape === null ? [] :
+              [shape.closest('.react-flow__node').dataset.id];
+          })
+        ));
+        return [...new Set([...boxed, ...shaped])];
       })()",
       added,
       added
@@ -399,7 +465,7 @@ test_that("under the board lock, a drag moves blocks and changes no more", {
   drag_mouse(
     app,
     center_of(app, mark_js("head")),
-    center_of(app, stack_js("joins"))
+    shape_point(app, "cw")
   )
 
   wait_until(

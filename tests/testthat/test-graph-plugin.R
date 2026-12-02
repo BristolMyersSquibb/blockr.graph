@@ -3,7 +3,10 @@ test_that("the DAG plugin is a plugin of its own class", {
   x <- new_graph_plugin()
 
   expect_s3_class(x, c("graph_plugin", "plugin"), exact = TRUE)
-  expect_identical(plugin_class_id(x), "blockr.graph-graph_plugin")
+  expect_identical(
+    plugin_class_id(x),
+    list(package = "blockr.graph", id = "graph_plugin")
+  )
 })
 
 test_that("the DAG's state has version 1 and a schema beside its module", {
@@ -67,7 +70,8 @@ test_that("R writes the empty parts of the default state as JSON objects", {
             "spacing": "normal",
             "placement": "repulsion",
             "snap": false,
-            "snap_size": 20
+            "snap_size": 20,
+            "stack_style": "bubble"
           }
         },
         "version": 1
@@ -92,7 +96,8 @@ test_that("R writes the positions, the collapsed stacks and the layout", {
           spacing = "compact",
           placement = "beside",
           snap = TRUE,
-          snap_size = 10
+          snap_size = 10,
+          stack_style = "box"
         ),
         collapsed = "s1"
       )
@@ -117,7 +122,8 @@ test_that("R writes the positions, the collapsed stacks and the layout", {
             "spacing": "compact",
             "placement": "beside",
             "snap": true,
-            "snap_size": 10
+            "snap_size": 10,
+            "stack_style": "box"
           }
         },
         "version": 1

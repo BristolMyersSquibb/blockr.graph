@@ -1,7 +1,7 @@
 // What the DAG's Copy and Cut take of their target, and the JSON board that
 // Copy writes (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#the-dags-board-actions).
 
-import type { JsonBoard } from "@blockr/core";
+import type { JsonBoard, Target } from "@blockr/core";
 import { describe, expect, test } from "vitest";
 import { GRAPH } from "../state/index.ts";
 import type { GraphState } from "../state/index.ts";
@@ -50,14 +50,24 @@ describe("what Copy takes", () => {
 });
 
 describe("the JSON board that Copy writes", () => {
+  // The store's JSON board of the board, where e is of a class of
+  // blockr.ggplot, and a plugin of blockr.test holds state beside the DAG.
   const json: JsonBoard = {
     format: 1,
-    packages: { "blockr.core": "0.2.0", "blockr.graph": "0.2.0" },
+    packages: { "blockr.core": "0.2.0", "blockr.ggplot": "0.2.0", "blockr.graph": "0.2.0", "blockr.test": "0.1.0" },
     board: {
       ...board,
-      blocks: Object.fromEntries(Object.entries(board.blocks).map(([id, block]) => [id, { ...block, version: 1 }])),
-      options: { "blockr.core-board_name": { value: "Test", version: 1 } },
-      plugins: { [GRAPH]: { state: stateOf(board), version: 1 }, "blockr.test-notes": { state: { text: "" }, version: 1 } },
+      blocks: Object.fromEntries(
+        Object.entries(board.blocks).map(([id, block]) => [
+          id,
+          { ...block, registry_id: id === "e" ? { package: "blockr.ggplot", id: "ggplot_block" } : { package: "blockr.core", id: "head_block" }, version: 1 },
+        ]),
+      ),
+      options: { board_name: { value: "Test", version: 1, package: "blockr.core" } },
+      plugins: {
+        [GRAPH.package]: { [GRAPH.id]: { state: stateOf(board), version: 1 } },
+        "blockr.test": { notes_plugin: { state: { text: "" }, version: 1 } },
+      },
     },
   };
 
@@ -67,7 +77,7 @@ describe("the JSON board that Copy writes", () => {
     expect(copied.board.blocks.a).toEqual(json.board.blocks.a);
     expect(Object.keys(copied.board.links)).toEqual(["l1"]);
     expect(Object.keys(copied.board.stacks)).toEqual(["s1", "s2", "s3"]);
-    const state = copied.board.plugins[GRAPH]?.state as GraphState;
+    const state = copied.board.plugins[GRAPH.package]?.[GRAPH.id]?.state as GraphState;
     expect(state.positions).toEqual({ a: { x: 0, y: 0 }, b: { x: 0, y: 150 }, d: { x: 200, y: 0 } });
     // A collapsed stack pastes expanded, and a stack that holds no block keeps
     // its position.
@@ -75,11 +85,31 @@ describe("the JSON board that Copy writes", () => {
     expect(state.layout).toEqual(stateOf(board).layout);
   });
 
-  test("records the versions of the packages, and holds no other plugin's state and no board option", () => {
+  test("records the format, and holds no other plugin's state and no board option", () => {
     const copied = copiedBoard(json, copiedOf(board, { block: "c" }));
     expect(copied.format).toBe(1);
-    expect(copied.packages).toEqual(json.packages);
-    expect(Object.keys(copied.board.plugins)).toEqual([GRAPH]);
+    expect(Object.keys(copied.board.plugins)).toEqual([GRAPH.package]);
+    expect(Object.keys(copied.board.plugins[GRAPH.package] ?? {})).toEqual([GRAPH.id]);
     expect(copied.board.options).toEqual({});
+  });
+
+  test("lists only the packages that the copied blocks' classes and the DAG plugin's class come from", () => {
+    const packages = (target: Target, from: JsonBoard = json) => copiedBoard(from, copiedOf(board, target)).packages;
+    expect(packages({ block: "c" })).toEqual({ "blockr.core": "0.2.0", "blockr.graph": "0.2.0" });
+    expect(packages({ selection: [{ block: "c" }, { block: "e" }] })).toEqual({
+      "blockr.core": "0.2.0",
+      "blockr.ggplot": "0.2.0",
+      "blockr.graph": "0.2.0",
+    });
+    expect(packages({ stack: "s3" })).toEqual({ "blockr.graph": "0.2.0" });
+    // Where the board holds no state of the DAG, the copied board holds none
+    // either, and does not list blockr.graph.
+    expect(packages({ block: "c" }, { ...json, board: { ...json.board, plugins: {} } })).toEqual({ "blockr.core": "0.2.0" });
+  });
+
+  test("lists no package for a block whose class an app script defines", () => {
+    const c = { ...json.board.blocks.c, registry_id: { package: null, id: "script_block" } };
+    const scripted = { ...json, board: { ...json.board, blocks: { ...json.board.blocks, c } } } as JsonBoard;
+    expect(copiedBoard(scripted, copiedOf(board, { block: "c" })).packages).toEqual({ "blockr.graph": "0.2.0" });
   });
 });

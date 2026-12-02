@@ -26,17 +26,41 @@
 //   they crowd it, and the side spreads out while the pointer is over one of
 //   them, so that each one is easy to hit (./graph.tsx).
 // - A stack draws in the colour that core keeps on it, or in the colour of
-//   borders where it has none, a default of the DAG's own. Its name sits above
-//   its box, or inside the small box of a collapsed stack, with the number of
-//   its blocks. A collapsed stack, and one with its box around its blocks,
-//   has a button that collapses or expands it, as a double click on its box
-//   does (./canvas.tsx).
+//   borders where it has none, a default of the DAG's own. An expanded stack
+//   draws its head where the stack style places it (./elements.ts), at the
+//   top right corner of its box or above the topmost block in its shape: its
+//   name, and right after it a chevron. The whole head is the button that
+//   collapses the stack, so that a press anywhere on it collapses the stack,
+//   and no drag or pan starts on it. While the pointer is over the head, it
+//   shows as a pill, in a tint of the stack's colour with a ring in it.
+//   React Flow draws a link that ends at a block of a stack above the
+//   stack's node, so the node draws its head in React Flow's viewport
+//   portal, a layer above the nodes and the links, with the canvas's
+//   coordinates. So the head takes a press wherever a link crosses it, and
+//   it blurs the link under it. How the rest of an expanded stack draws
+//   depends on the layout's stack style:
+//   - Under bubble and hull, it draws its shape around its blocks and its
+//     head: a bubble or a hull (../shape). Only the shape takes the pointer,
+//     so that a press beside the shape lands on what lies under it.
+//   - Under box, it draws its box around its blocks and its head, and all of
+//     the box takes the pointer.
+//   A collapsed stack holds its name inside its small box, above the number
+//   of its blocks, with a chevron right after it, as in an expanded stack's
+//   head. There too, the name and the chevron are the button, which expands
+//   the stack, and draw as the head does. A stack that holds no block holds
+//   its name alone, which is no button.
+//   A press on a stack's button collapses or expands the stack, as a double
+//   click on the stack does (./canvas.tsx). It does so at once, so the
+//   second click of a double click on the button lands on whatever then lies
+//   under the pointer. The DAG drops that double click, which would zoom the
+//   canvas in, or collapse or expand a stack again.
 
 import type { BlockId, RegistryEntry, Target } from "@blockr/core";
-import { Button, useNotified, useStatus } from "@blockr/core/react";
+import { useNotified, useStatus } from "@blockr/core/react";
+import { Button } from "@blockr/ui";
 import { memo } from "react";
 import type { CSSProperties, MouseEvent, ReactElement } from "react";
-import { Handle } from "../flow/index.ts";
+import { Handle, ViewportPortal } from "../flow/index.ts";
 import type { NodeProps } from "../flow/index.ts";
 import { useGraph } from "./context.ts";
 import { HANDLE, positionOf } from "./elements.ts";
@@ -48,6 +72,10 @@ import { Tip } from "./tip.tsx";
 
 // The category of a class that gives none, as R's registry names it.
 const UNCATEGORIZED = "uncategorized";
+
+// How long after a press on a stack's button the DAG drops a double click,
+// longer than a double click takes.
+const DOUBLE_CLICK = 500;
 
 // The category of a class, or uncategorized where it gives none or the
 // registry lacks the class.
@@ -133,6 +161,7 @@ function GraphHandle({ node, handle }: { node: string; handle: HandleSpec }): Re
         isConnectable={handle.connectable}
         className="blockr-graph-handle"
         style={style}
+        role="button"
         aria-label={handle.label}
         data-crowded={handle.crowded ? "" : undefined}
         onPointerEnter={() => {
@@ -163,40 +192,56 @@ export function handleTarget(block: BlockId, handle: HandleSpec): Target | undef
 
 function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
   const { core } = useGraph();
-  const color = data.color ?? "var(--bc-color-border-default)";
+  const color = data.color ?? "var(--bk-color-border)";
   const count = `${String(data.count)} ${data.count === 1 ? "block" : "blocks"}`;
-  const collapse =
-    data.shows === "empty" ? null : (
-      <Button
-        variant="quiet"
-        className="blockr-graph-collapse nodrag"
-        aria-label={data.shows === "collapsed" ? `Expand ${data.name}` : `Collapse ${data.name}`}
-        onPress={() => {
-          void core.commands.run("blockr.graph-collapse_stack", { stack: data.stack, collapsed: data.shows !== "collapsed" });
-        }}
-      >
-        <Chevron collapsed={data.shows === "collapsed"} />
-      </Button>
-    );
+  const toggle = (target: Element) => {
+    dropDoubleClick(target.closest(".react-flow") ?? target.ownerDocument);
+    void core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: data.stack, collapsed: data.shows !== "collapsed" });
+  };
   return (
     <div
       className="blockr-graph-stack"
       data-shows={data.shows}
+      data-style={data.style}
       data-selected={selected ? "" : undefined}
       style={{ "--blockr-graph-stack-color": color } as CSSProperties}
     >
       {data.shows === "expanded" ? (
         <>
-          <span className="blockr-graph-stack-name">{data.name}</span>
-          {collapse}
+          {data.shape === "" ? null : (
+            <svg className="blockr-graph-stack-shape" aria-hidden="true">
+              <path d={data.shape} />
+            </svg>
+          )}
+          {data.head === null ? null : (
+            <ViewportPortal>
+              <Head
+                name={data.name}
+                collapsed={false}
+                onPress={toggle}
+                end={data.head.end}
+                style={
+                  {
+                    left: data.head.end === "right" ? data.head.x + data.head.width : data.head.x,
+                    top: data.head.y,
+                    maxWidth: data.head.width,
+                    "--blockr-graph-stack-color": color,
+                  } as CSSProperties
+                }
+              />
+            </ViewportPortal>
+          )}
         </>
       ) : (
         <>
           <span className="blockr-graph-stack-title">
-            <span className="blockr-graph-stack-label">{data.name}</span>
+            {data.shows === "empty" ? (
+              <span className="blockr-graph-stack-label">{data.name}</span>
+            ) : (
+              <Head name={data.name} collapsed onPress={toggle} />
+            )}
             <span className="blockr-graph-stack-count">{count}</span>
           </span>
-          {collapse}
           {data.handles.map((handle) => (
             <Handle
               key={handle.id}
@@ -212,6 +257,55 @@ function DrawnStack({ data, selected }: NodeProps<StackNode>): ReactElement {
       )}
     </div>
   );
+}
+
+// A stack's name with a chevron right after it, which together are the
+// button that collapses the stack, or expands it where it is collapsed. An
+// expanded stack's head keeps to the end of its row that `end` gives.
+function Head({
+  name,
+  collapsed,
+  onPress,
+  end,
+  style,
+}: {
+  name: string;
+  collapsed: boolean;
+  onPress: (target: Element) => void;
+  end?: "left" | "right";
+  style?: CSSProperties;
+}): ReactElement {
+  return (
+    <Button
+      variant="quiet"
+      className="blockr-graph-stack-head nodrag nopan"
+      data-end={end}
+      style={style}
+      aria-label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
+      onPress={(event) => {
+        onPress(event.target);
+      }}
+    >
+      <span className="blockr-graph-stack-name">{name}</span>
+      <span className="blockr-graph-stack-chevron">
+        <Chevron collapsed={collapsed} />
+      </span>
+    </Button>
+  );
+}
+
+// Drops the double click that a press on a stack's button may start, if it
+// comes before DOUBLE_CLICK has passed, within React Flow's root, which holds
+// the canvas and its nodes.
+function dropDoubleClick(root: Element | Document): void {
+  const drop = (event: Event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  root.addEventListener("dblclick", drop, { capture: true, once: true });
+  setTimeout(() => {
+    root.removeEventListener("dblclick", drop, { capture: true });
+  }, DOUBLE_CLICK);
 }
 
 // The chevron of the button that collapses a stack, which points down while

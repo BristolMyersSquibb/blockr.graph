@@ -8,7 +8,7 @@ var graph_schema_default = {
       additionalProperties: {
         $ref: "#/definitions/Point"
       },
-      description: "Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its mark and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run blockr.graph-relayout before placing blocks by hand."
+      description: `Where each block sits on the canvas, by the block's id: the centre of the block's node, which holds its mark and its name below it. The canvas is no panel or view of the frontend. Set only the blocks to move: every other block keeps its position. Laying the board out again moves every block, so run the command { "package": "blockr.graph", "id": "relayout" } before placing blocks by hand.`
     },
     stacks: {
       type: "object",
@@ -159,6 +159,15 @@ var graph_schema_default = {
           type: "number",
           description: "The size that positions snap to, in pixels of the canvas.",
           exclusiveMinimum: 0
+        },
+        stack_style: {
+          type: "string",
+          enum: [
+            "bubble",
+            "hull",
+            "box"
+          ],
+          description: "How the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds each of them and bends around every block that the stack does not hold, hull draws the convex hull of them with round corners, and box draws the box around them. Each holds the stack's name at its top. The DAG keeps every block that the stack does not hold out of the bubble, the hull or the box. So switching the style moves the blocks that a stack's new bubble, hull or box covers out of it, as switching from bubble to box moves the blocks that lie in a stack's box, beside its bubble."
         }
       },
       required: [
@@ -166,10 +175,11 @@ var graph_schema_default = {
         "spacing",
         "placement",
         "snap",
-        "snap_size"
+        "snap_size",
+        "stack_style"
       ],
       additionalProperties: false,
-      description: "How the DAG arranges the board. Changing the direction or the spacing through blockr.graph-relayout lays the whole board out again."
+      description: 'How the DAG arranges the board. Changing the direction or the spacing through the command { "package": "blockr.graph", "id": "relayout" } lays the whole board out again.'
     }
   }
 };
@@ -193,8 +203,8 @@ function patched(state, patches, plugin) {
   let at2 = state;
   for (const patch of patches) {
     const segments = segmentsFromPath(patch.path);
-    if (segments?.[0] !== "plugins" || segments[1] !== plugin) continue;
-    at2 = at2 === void 0 ? void 0 : applied(at2, segments.slice(2), patch);
+    if (segments?.[0] !== "plugins" || segments[1] !== plugin.package || segments[2] !== plugin.id) continue;
+    at2 = at2 === void 0 ? void 0 : applied(at2, segments.slice(3), patch);
   }
   return at2;
 }
@@ -215,14 +225,14 @@ function applied(at2, segments, patch) {
 }
 
 // srcts/state/state.ts
-var GRAPH = "blockr.graph-graph_plugin";
+var GRAPH = { package: "blockr.graph", id: "graph_plugin" };
 var defaultState = {
   positions: {},
   stacks: {},
-  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 }
+  layout: { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" }
 };
 function graphState(board, plugin = GRAPH) {
-  const state = board.plugins[plugin];
+  const state = board.plugins[plugin.package]?.[plugin.id];
   return isGraphState(state) ? state : void 0;
 }
 function isGraphState(value) {
@@ -246,7 +256,7 @@ function isMove(value) {
   return isObject(value) && isPoint(value.from) && isPoint(value.to);
 }
 function isLayout(value) {
-  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number";
+  return isObject(value) && (value.direction === "TB" || value.direction === "LR") && (value.spacing === "compact" || value.spacing === "normal" || value.spacing === "loose") && (value.placement === "repulsion" || value.placement === "beside") && typeof value.snap === "boolean" && typeof value.snap_size === "number" && (value.stack_style === "bubble" || value.stack_style === "hull" || value.stack_style === "box");
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -331,19 +341,21 @@ function copiedBoard(json, copied) {
   const blocks = new Set(copied.blocks);
   const stacks = new Set(copied.stacks);
   const { board } = json;
-  const graph = board.plugins[GRAPH];
+  const graph = board.plugins[GRAPH.package]?.[GRAPH.id];
   const state = graph === void 0 || !isGraphState(graph.state) ? void 0 : graph.state;
-  return {
-    ...json,
-    board: {
-      ...board,
-      blocks: kept(board.blocks, (id) => blocks.has(id)),
-      links: kept(board.links, (_id, link) => blocks.has(link.from) && blocks.has(link.to)),
-      stacks: kept(board.stacks, (id) => stacks.has(id)),
-      options: {},
-      plugins: graph === void 0 || state === void 0 ? {} : { [GRAPH]: { ...graph, state: copiedState(state, blocks, stacks) } }
-    }
+  const taken = {
+    ...board,
+    blocks: kept(board.blocks, (id) => blocks.has(id)),
+    links: kept(board.links, (_id, link) => blocks.has(link.from) && blocks.has(link.to)),
+    stacks: kept(board.stacks, (id) => stacks.has(id)),
+    options: {},
+    plugins: graph === void 0 || state === void 0 ? {} : { [GRAPH.package]: { [GRAPH.id]: { ...graph, state: copiedState(state, blocks, stacks) } } }
   };
+  return { ...json, packages: packagesOf(taken, json.packages), board: taken };
+}
+function packagesOf(board, packages) {
+  const used = /* @__PURE__ */ new Set([...Object.values(board.blocks).flatMap((block) => block.registry_id.package ?? []), ...Object.keys(board.plugins)]);
+  return kept(packages, (pkg) => used.has(pkg));
 }
 function copiedState(state, blocks, stacks) {
   return {
@@ -400,9 +412,14 @@ var PLACEMENTS = [
   ["repulsion", "Repulsion"],
   ["beside", "Beside"]
 ];
+var STACK_STYLES = [
+  ["bubble", "Bubble"],
+  ["hull", "Hull"],
+  ["box", "Box"]
+];
 function layoutLevel(layout, core) {
   const relayout = (args) => async () => {
-    await core.commands.run("blockr.graph-relayout", args, "user", { notifier: () => void 0 });
+    await core.commands.run(core.id("blockr.graph", "relayout"), args, "user", { notifier: () => void 0 });
     fitViews();
     return [];
   };
@@ -432,7 +449,7 @@ function layoutLevel(layout, core) {
         heading: "New blocks",
         label,
         checked: layout.placement === placement,
-        pick: () => [{ id: "blockr.graph-set_placement", args: { placement } }]
+        pick: () => [{ id: core.id("blockr.graph", "set_placement"), args: { placement } }]
       })
     ),
     {
@@ -440,19 +457,28 @@ function layoutLevel(layout, core) {
       heading: "Snapping",
       label: "Snap to grid",
       checked: layout.snap,
-      pick: () => [{ id: "blockr.graph-set_snap", args: { snap: !layout.snap } }]
+      pick: () => [{ id: core.id("blockr.graph", "set_snap"), args: { snap: !layout.snap } }]
     },
     {
       kind: "item",
       heading: "Snapping",
       label: "Snap size\u2026",
       detail: `${String(layout.snap_size)} px`,
-      pick: () => snapSizeLevel(layout.snap_size)
-    }
+      pick: () => snapSizeLevel(layout.snap_size, core)
+    },
+    ...STACK_STYLES.map(
+      ([style, label]) => ({
+        kind: "item",
+        heading: "Stacks",
+        label,
+        checked: layout.stack_style === style,
+        pick: () => [{ id: core.id("blockr.graph", "set_stack_style"), args: { stack_style: style } }]
+      })
+    )
   ];
   return { title: "Layout", rows };
 }
-function snapSizeLevel(size) {
+function snapSizeLevel(size, core) {
   return {
     title: "Snap size",
     rows: [
@@ -463,7 +489,7 @@ function snapSizeLevel(size) {
         check: (value) => sizeOf(value) === void 0 ? "The snap size is a number of pixels above 0." : void 0,
         submit(value) {
           const next = sizeOf(value);
-          return next === void 0 || next === size ? [] : [{ id: "blockr.graph-set_snap", args: { snap_size: next } }];
+          return next === void 0 || next === size ? [] : [{ id: core.id("blockr.graph", "set_snap"), args: { snap_size: next } }];
         }
       }
     ]
@@ -505,6 +531,60 @@ function overlaps(a, b, gap = 0) {
 }
 var EPSILON = 1e-6;
 
+// srcts/geometry/hull.ts
+function convexHull(points2) {
+  const sorted = [...points2].sort((a, b) => a.x - b.x || a.y - b.y);
+  const turns = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 0;
+  const half = (from) => {
+    const chain = [];
+    for (const point of from) {
+      for (; ; ) {
+        const [a, b] = [chain.at(-2), chain.at(-1)];
+        if (a === void 0 || b === void 0 || turns(a, b, point)) break;
+        chain.pop();
+      }
+      chain.push(point);
+    }
+    return chain.slice(0, -1);
+  };
+  if (sorted.length < 3) return sorted;
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+function grownHull(points2, by, steps) {
+  const around = 4 * steps;
+  const circles = points2.flatMap(
+    (point) => Array.from({ length: around }, (_, i) => {
+      const angle = 2 * Math.PI * i / around;
+      return { x: point.x + by * Math.cos(angle), y: point.y + by * Math.sin(angle) };
+    })
+  );
+  return convexHull(circles);
+}
+function slices(polygon, band) {
+  const ys = polygon.map((point) => point.y);
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  if (!Number.isFinite(top) || !Number.isFinite(bottom)) return [];
+  const boxes = [];
+  for (let k = Math.floor(top / band); k * band < bottom; k++) {
+    const [y0, y1] = [Math.max(k * band, top), Math.min((k + 1) * band, bottom)];
+    if (y1 <= y0) continue;
+    const xs = [...spanAt(polygon, y0), ...spanAt(polygon, y1), ...polygon.filter((p) => p.y > y0 && p.y < y1).map((p) => p.x)];
+    const [left, right] = [Math.min(...xs), Math.max(...xs)];
+    boxes.push({ x: (left + right) / 2, y: (y0 + y1) / 2, w: right - left, h: y1 - y0 });
+  }
+  return boxes;
+}
+function spanAt(polygon, y) {
+  const xs = [];
+  for (const [i, a] of polygon.entries()) {
+    const b = polygon[(i + 1) % polygon.length] ?? a;
+    if (y < Math.min(a.y, b.y) || y > Math.max(a.y, b.y)) continue;
+    if (a.y === b.y) xs.push(a.x, b.x);
+    else xs.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+  }
+  return xs;
+}
+
 // srcts/geometry/sizes.ts
 var MARK = 32;
 var NAME_OFFSET = 4;
@@ -516,6 +596,17 @@ var BLOCK_HEIGHT = MARK + NAME_OFFSET + NAME_HEIGHT;
 var STACK_PADDING = 20;
 var STACK_WIDTH = 170;
 var STACK_HEIGHT = 44;
+var HEAD_HEIGHT = 20;
+var HEAD_START = 8;
+var HEAD_GAP = 2;
+var HEAD_CHEVRON = 20;
+var HEAD_CHARACTER = 7;
+var HEAD_NAME_MAX = 160;
+var HEAD_MARGIN = 10;
+var HEAD_INDENT = HEAD_MARGIN;
+function headWidth(name) {
+  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_CHEVRON;
+}
 var GAPS = { compact: 50, normal: 70, loose: 100 };
 function gapOf(spacing) {
   return GAPS[spacing];
@@ -538,7 +629,7 @@ function canvasOf(board, state) {
       points2[id] = entry;
     }
   }
-  return { board, positions: state.positions, points: points2, collapsed };
+  return { board, positions: state.positions, points: points2, collapsed, style: state.layout.stack_style };
 }
 function stackOf(board) {
   const held = /* @__PURE__ */ new Map();
@@ -559,9 +650,55 @@ function boxOfBlock(canvas, block) {
   return point === void 0 || name === void 0 ? void 0 : blockBox(point, name);
 }
 function expandedBox(canvas, stack2) {
-  const blocks = canvas.board.stacks[stack2]?.blocks ?? [];
-  const box = bounds(blocks.flatMap((block) => boxOfBlock(canvas, block) ?? []));
-  return box === void 0 ? void 0 : padded(box, STACK_PADDING);
+  return bounds(coveredBoxes(canvas, stack2));
+}
+function headOf(style, blocks, name) {
+  const on = style === "box" ? bounds(blocks) : topmost(blocks);
+  if (on === void 0) return void 0;
+  const padding = padded(on, STACK_PADDING);
+  const w = headWidth(name);
+  const x = style === "box" ? padding.x + padding.w / 2 - HEAD_INDENT - w / 2 : padding.x - padding.w / 2 + HEAD_INDENT + w / 2;
+  const row = { x, y: padding.y - padding.h / 2 - HEAD_HEIGHT / 2, w, h: HEAD_HEIGHT };
+  return { row, box: padded(row, HEAD_MARGIN) };
+}
+function topmost(boxes) {
+  const top = (box) => box.y - box.h / 2;
+  const left = (box) => box.x - box.w / 2;
+  return [...boxes].sort((a, b) => top(a) - top(b) || left(a) - left(b))[0];
+}
+var HULL_BAND = 10;
+var HULL_STEPS = 4;
+function covered(style, blocks, name) {
+  const head = headOf(style, blocks, name);
+  if (style === "hull") return slices(hullOf(blocks, head), HULL_BAND);
+  const boxes = [...blocks.map((box2) => padded(box2, STACK_PADDING)), ...head === void 0 ? [] : [head.box]];
+  if (style === "bubble") return boxes;
+  const box = bounds(boxes);
+  return box === void 0 ? [] : [box];
+}
+function hullOf(blocks, head) {
+  const corners = blocks.flatMap((box) => [
+    { x: box.x - box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y - box.h / 2 },
+    { x: box.x + box.w / 2, y: box.y + box.h / 2 },
+    { x: box.x - box.w / 2, y: box.y + box.h / 2 }
+  ]);
+  const inset = STACK_PADDING - HEAD_MARGIN;
+  const line = head === void 0 ? [] : [
+    { x: head.row.x - head.row.w / 2 + inset, y: head.row.y },
+    { x: head.row.x + head.row.w / 2 - inset, y: head.row.y }
+  ];
+  return grownHull([...corners, ...line], STACK_PADDING, HULL_STEPS);
+}
+function blockBoxes(canvas, stack2) {
+  return (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+}
+function coveredBoxes(canvas, stack2) {
+  return covered(canvas.style, blockBoxes(canvas, stack2), canvas.board.stacks[stack2]?.name ?? "");
+}
+function stackHead(canvas, stack2) {
+  if (canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
+  return headOf(canvas.style, blockBoxes(canvas, stack2), canvas.board.stacks[stack2]?.name ?? "");
 }
 function shownBox(canvas, stack2) {
   const point = canvas.points[stack2];
@@ -585,6 +722,7 @@ function canvasNodes(canvas) {
   }
   return nodes;
 }
+var NO_CHANGES = { positions: {}, points: {} };
 function nodeChanges(canvas, node, box) {
   const point = { x: box.x, y: box.y };
   if (node.kind === "block") return { positions: { [node.id]: point }, points: {} };
@@ -678,13 +816,12 @@ function beside(canvas, added, gap) {
 function stackBoxes(canvas, nodes, isAdded) {
   const held = /* @__PURE__ */ new Map();
   for (const node of nodes) {
-    if (node.kind !== "block" || node.stack === null || isAdded(node)) continue;
+    if (node.kind !== "block" || node.stack === null || isAdded(node) || canvas.collapsed.has(node.stack)) continue;
     held.set(node.stack, [...held.get(node.stack) ?? [], node.box]);
   }
-  return [...held].flatMap(([stack2, boxes]) => {
-    const box = bounds(boxes);
-    return box === void 0 || canvas.collapsed.has(stack2) ? [] : [[stack2, padded(box, STACK_PADDING)]];
-  });
+  return [...held].flatMap(
+    ([stack2, boxes]) => covered(canvas.style, boxes, canvas.board.stacks[stack2]?.name ?? "").map((box) => [stack2, box])
+  );
 }
 function* rings(step) {
   yield [0, 0];
@@ -705,8 +842,7 @@ function shownBoxes(canvas) {
   const boxes = canvasNodes(canvas).map((node) => node.box);
   for (const stack2 of Object.keys(canvas.board.stacks)) {
     if (canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) continue;
-    const box = expandedBox(canvas, stack2);
-    if (box !== void 0) boxes.push(box);
+    boxes.push(...coveredBoxes(canvas, stack2));
   }
   return boxes;
 }
@@ -754,15 +890,23 @@ import { Constraint, Solver, Variable } from "./vpsc-35683e50.js";
 var ROUNDS = 8;
 var FIXED_WEIGHT = 1e6;
 var SLACK = 0.5;
-function project(bodies, targets, gap, smoothing = 1) {
+function project(bodies, targets, gap, style, smoothing = 1) {
   const n = bodies.length;
   const sat = bodies.map((body2) => ({ x: body2.x, y: body2.y, w: body2.w, h: body2.h }));
   const body = (i) => bodies[i] ?? { x: 0, y: 0, w: 0, h: 0, holder: null };
   const isFixed = (i) => body(i).fixed !== void 0;
-  const pad = (i) => body(i).holder === null ? 0 : STACK_PADDING;
   const at2 = (axis, i) => body(i)[axis];
   const goal = { x: targets.map((t, i) => isFixed(i) ? body(i).x : t.x), y: targets.map((t, i) => isFixed(i) ? body(i).y : t.y) };
   const now = { x: bodies.map((b) => b.x), y: bodies.map((b) => b.y) };
+  const groupOf = (i) => body(i).asOne === true ? body(i).holder : null;
+  const together = (i, j) => groupOf(i) !== null && groupOf(i) === groupOf(j);
+  const groups = /* @__PURE__ */ new Map();
+  for (let i = 0; i < n; i++) {
+    const group = groupOf(i);
+    if (group !== null) groups.set(group, [...groups.get(group) ?? [], i]);
+  }
+  const groupBoxes = new Map([...groups].map(([group, of]) => [group, bounds(of.map((i) => sat[i] ?? NONE)) ?? NONE]));
+  const pad = (i) => body(i).holder === null || body(i).asOne === true ? 0 : STACK_PADDING;
   const need = (i, j, axis) => {
     const [a, b] = [body(i), body(j)];
     const size = axis === "x" ? a.w + b.w : a.h + b.h;
@@ -770,27 +914,120 @@ function project(bodies, targets, gap, smoothing = 1) {
     return size / 2 + gap + padding;
   };
   const rank = { x: ranks(bodies.map((b) => b.x)), y: ranks(bodies.map((b) => b.y)) };
+  const before = (axis, i, j) => (rank[axis][i] ?? 0) < (rank[axis][j] ?? 0);
   const constraints = { x: /* @__PURE__ */ new Map(), y: /* @__PURE__ */ new Map() };
-  const key = (axis, i, j) => (rank[axis][i] ?? 0) < (rank[axis][j] ?? 0) ? i * n + j : j * n + i;
+  const key = (axis, i, j) => before(axis, i, j) ? i * n + j : j * n + i;
   const kept2 = (axis, i, j) => constraints[axis].get(key(axis, i, j)) ?? -Infinity;
   const keep = (axis, i, j, sep) => {
     constraints[axis].set(key(axis, i, j), Math.max(kept2(axis, i, j), sep));
   };
+  const pushes = (fixed, k) => {
+    const push = body(fixed).fixed;
+    if (push === "all") return true;
+    const off = apart(sat[k] ?? NONE, sat[fixed] ?? NONE);
+    return push === "inside" && off.x < 0 && off.y < 0;
+  };
+  const escapes = /* @__PURE__ */ new Map();
+  const escape = (group, fixed) => {
+    const id = `${group}:${String(fixed)}`;
+    if (escapes.has(id)) return escapes.get(id);
+    const members2 = groups.get(group) ?? [];
+    const pushed = members2.filter((k) => pushes(fixed, k) && distance(sat[k] ?? NONE, sat[fixed] ?? NONE) < 2 * gap);
+    const cost = (axis2) => {
+      if (new Set(pushed.map((k) => before(axis2, k, fixed))).size > 1) return Infinity;
+      return Math.max(0, ...pushed.map((k) => need(k, fixed, axis2) - Math.abs(at2(axis2, k) - at2(axis2, fixed))));
+    };
+    const [first] = pushed;
+    const runsInto = (axis2, by) => {
+      if (first === void 0 || !Number.isFinite(by)) return false;
+      const way = before(axis2, first, fixed) ? -by : by;
+      const clear = (a, b) => Math.max(apart(a, b).x, apart(a, b).y);
+      return members2.some((k) => {
+        const from = sat[k] ?? NONE;
+        const to = { ...from, [axis2]: from[axis2] + way };
+        return bodies.some(
+          (_, f) => f !== fixed && isFixed(f) && !pushes(f, k) && clear(to, sat[f] ?? NONE) < Math.min(gap, clear(from, sat[f] ?? NONE)) - SLACK
+        );
+      });
+    };
+    const [x, y] = [cost("x"), cost("y")];
+    const [inX, inY] = [runsInto("x", x), runsInto("y", y)];
+    const [cx, cy] = inX === inY ? [x, y] : [inX ? Infinity : x, inY ? Infinity : y];
+    const off = first === void 0 ? void 0 : apart(sat[first] ?? NONE, sat[fixed] ?? NONE);
+    const axis = off === void 0 ? void 0 : cx !== cy ? cx < cy ? "x" : "y" : off.x >= off.y ? "x" : "y";
+    escapes.set(id, axis);
+    return axis;
+  };
   const separation = (i, j) => {
     const off = apart(sat[i] ?? NONE, sat[j] ?? NONE);
-    const axis = off.x >= off.y ? "x" : "y";
-    const had = Math.abs(at2(axis, i) - at2(axis, j));
     const push = body(i).fixed ?? body(j).fixed;
     const full = push === "all" || push === "inside" && off.x < 0 && off.y < 0;
+    const [fixed, other] = isFixed(i) ? [i, j] : [j, i];
+    const group = full && isFixed(fixed) && !isFixed(other) ? groupOf(other) : null;
+    const axis = (group === null ? void 0 : escape(group, fixed)) ?? (off.x >= off.y ? "x" : "y");
+    const had = Math.abs(at2(axis, i) - at2(axis, j));
     const want = need(i, j, axis);
     return { axis, sep: full ? want : Math.min(want, had) };
   };
+  const boxed = /* @__PURE__ */ new Set();
+  const fits2 = (i, group, axis) => {
+    let [least, most] = [-Infinity, Infinity];
+    for (const j of groups.get(group) ?? []) {
+      const sep = constraints[axis].get(key(axis, i, j));
+      if (sep === void 0) continue;
+      if (before(axis, j, i)) least = Math.max(least, at2(axis, j) + sep);
+      else most = Math.min(most, at2(axis, j) - sep);
+    }
+    return least <= most + SLACK;
+  };
+  const box = (i, group, held) => {
+    boxed.add(`${String(i)}:${group}`);
+    const of = groups.get(group) ?? [];
+    for (const j of of) {
+      for (const axis2 of AXES) constraints[axis2].delete(key(axis2, i, j));
+    }
+    const [first] = of;
+    const around = groupBoxes.get(group);
+    if (first === void 0 || around === void 0) return;
+    const order = (axis2, sep) => {
+      const off2 = around[axis2] - at2(axis2, first);
+      const after = at2(axis2, i) > around[axis2] || at2(axis2, i) === around[axis2] && i > first;
+      if (after) constraints[axis2].set(first * n + i, Math.max(constraints[axis2].get(first * n + i) ?? -Infinity, off2 + sep));
+      else constraints[axis2].set(i * n + first, Math.max(constraints[axis2].get(i * n + first) ?? -Infinity, sep - off2));
+    };
+    const axis = held === "x" ? "y" : "x";
+    const off = apart(sat[i] ?? NONE, around);
+    const push = body(i).fixed ?? body(first).fixed;
+    const full = push === "all" || push === "inside" && off.x < 0 && off.y < 0;
+    const size = axis === "x" ? body(i).w + around.w : body(i).h + around.h;
+    const want = size / 2 + gap + pad(i);
+    const had = Math.abs(at2(axis, i) - around[axis]);
+    order(axis, full ? want : Math.min(want, had));
+    if (isFixed(i) || isFixed(first)) return;
+    for (const along of AXES) {
+      if (Math.abs(at2(along, i) - around[along]) >= gap / 2) order(along, gap / 2);
+    }
+  };
+  const check = (i, j) => {
+    const group = groupOf(j);
+    if (group === null || groupOf(i) === group || boxed.has(`${String(i)}:${group}`)) return false;
+    const held = AXES.find((axis) => !fits2(i, group, axis));
+    if (held === void 0) return false;
+    box(i, group, held);
+    return true;
+  };
+  const viaBox = (i, j) => {
+    const [gi, gj] = [groupOf(i), groupOf(j)];
+    return gj !== null && boxed.has(`${String(i)}:${gj}`) || gi !== null && boxed.has(`${String(j)}:${gi}`);
+  };
   const near = bodies.map(() => []);
+  const pairs = [];
   for (const [i, j] of closePairs(sat, 2 * gap)) {
-    if (isFixed(i) && isFixed(j)) continue;
+    if (isFixed(i) && isFixed(j) || together(i, j)) continue;
     if (distance(sat[i] ?? NONE, sat[j] ?? NONE) >= 2 * gap) continue;
     near[i]?.push(j);
     near[j]?.push(i);
+    pairs.push([i, j]);
     const { axis, sep } = separation(i, j);
     keep(axis, i, j, sep);
     if (isFixed(i) || isFixed(j)) continue;
@@ -798,9 +1035,15 @@ function project(bodies, targets, gap, smoothing = 1) {
       if (Math.abs(at2(ordered, i) - at2(ordered, j)) >= gap / 2) keep(ordered, i, j, gap / 2);
     }
   }
+  for (const [i, j] of pairs) {
+    check(i, j);
+    check(j, i);
+  }
   const members = /* @__PURE__ */ new Map();
   for (const [i, b] of bodies.entries()) {
-    if (b.holder !== null && b.fixed === void 0) members.set(b.holder, [...members.get(b.holder) ?? [], i]);
+    if (style === "box" && b.holder !== null && b.asOne !== true && b.fixed === void 0) {
+      members.set(b.holder, [...members.get(b.holder) ?? [], i]);
+    }
   }
   const boxOf = (of, where) => padded(bounds(of.map(where)) ?? NONE, STACK_PADDING);
   const satBoxes = new Map([...members].map(([stack2, of]) => [stack2, boxOf(of, (i) => sat[i] ?? NONE)]));
@@ -816,9 +1059,9 @@ function project(bodies, targets, gap, smoothing = 1) {
     }
     return added;
   };
-  for (const [stack2, box] of satBoxes) {
+  for (const [stack2, box2] of satBoxes) {
     for (let i = 0; i < n; i++) {
-      if (body(i).holder !== stack2 && distance(sat[i] ?? NONE, box) < 2 * gap) guard(stack2, i);
+      if (body(i).holder !== stack2 && distance(sat[i] ?? NONE, box2) < 2 * gap) guard(stack2, i);
     }
   }
   const solve = (axis) => {
@@ -827,6 +1070,15 @@ function project(bodies, targets, gap, smoothing = 1) {
       const [left, right] = [vars[Math.floor(k / n)], vars[k % n]];
       return left === void 0 || right === void 0 ? [] : [new Constraint(left, right, sep)];
     });
+    for (const of of groups.values()) {
+      const [first] = of;
+      if (first === void 0 || isFixed(first)) continue;
+      for (const j of of.slice(1)) {
+        const [left, right] = before(axis, first, j) ? [first, j] : [j, first];
+        const [a, b] = [vars[left], vars[right]];
+        if (a !== void 0 && b !== void 0) held.push(new Constraint(a, b, at2(axis, right) - at2(axis, left), true));
+      }
+    }
     new Solver(vars, held).solve();
     for (const [i, v] of vars.entries()) now[axis][i] = v.position();
   };
@@ -837,18 +1089,20 @@ function project(bodies, targets, gap, smoothing = 1) {
       const boxes = bodies.map((b, i) => ({ x: now.x[i] ?? b.x, y: now.y[i] ?? b.y, w: b.w, h: b.h }));
       let added = 0;
       for (const [i, j] of closePairs(boxes, gap + 2 * STACK_PADDING)) {
-        if (isFixed(i) && isFixed(j)) continue;
+        if (isFixed(i) && isFixed(j) || together(i, j) || viaBox(i, j)) continue;
         const close = AXES.every((axis2) => Math.abs((now[axis2][i] ?? 0) - (now[axis2][j] ?? 0)) < need(i, j, axis2) - SLACK);
         if (!close) continue;
         const { axis, sep } = separation(i, j);
         if (kept2(axis, i, j) >= sep - SLACK) continue;
         keep(axis, i, j, sep);
         added++;
+        check(i, j);
+        check(j, i);
       }
       for (const [stack2, of] of members) {
-        const box = boxOf(of, (i) => boxes[i] ?? NONE);
+        const box2 = boxOf(of, (i) => boxes[i] ?? NONE);
         for (const [i, b] of boxes.entries()) {
-          if (body(i).holder !== stack2 && overlaps(b, box)) added += guard(stack2, i);
+          if (body(i).holder !== stack2 && overlaps(b, box2)) added += guard(stack2, i);
         }
       }
       if (added === 0) break;
@@ -856,12 +1110,12 @@ function project(bodies, targets, gap, smoothing = 1) {
   };
   for (let pass = 0; pass <= smoothing; pass++) {
     if (pass > 0) {
-      const moves2 = { x: now.x.map((x, i) => x - body(i).x), y: now.y.map((y, i) => y - body(i).y) };
+      const moves3 = { x: now.x.map((x, i) => x - body(i).x), y: now.y.map((y, i) => y - body(i).y) };
       for (const [i, around] of near.entries()) {
         if (isFixed(i) || around.length === 0) continue;
         for (const axis of AXES) {
-          const mean = around.reduce((sum, j) => sum + (moves2[axis][j] ?? 0), 0) / around.length;
-          goal[axis][i] = at2(axis, i) + ((moves2[axis][i] ?? 0) + mean) / 2;
+          const mean = around.reduce((sum, j) => sum + (moves3[axis][j] ?? 0), 0) / around.length;
+          goal[axis][i] = at2(axis, i) + ((moves3[axis][i] ?? 0) + mean) / 2;
         }
       }
     }
@@ -883,9 +1137,9 @@ var SIGMA = 3;
 var LEAST = 0.5;
 function closeUp(canvas, stack2, gap) {
   const full = expandedBox(canvas, stack2);
-  if (full === void 0) return { positions: {}, points: {} };
+  if (full === void 0) return NO_CHANGES;
   const small = stackBoxAt(full);
-  const nodes = canvasNodes(canvas).filter((node) => node.stack !== stack2);
+  const nodes = roomNodes(canvas).filter((node) => node.stack !== stack2);
   const spread = Math.max(gap, SIGMA * Math.max(full.w - small.w, full.h - small.h) / 2);
   const targets = nodes.map(({ box }) => {
     const [vx, vy] = [box.x - full.x, box.y - full.y];
@@ -898,28 +1152,78 @@ function closeUp(canvas, stack2, gap) {
     return { x: box.x - ux * by, y: box.y - uy * by };
   });
   const bodies = [...nodes.map((node) => bodyOf(node)), fixedBox(small, "none")];
-  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap));
+  return changesOf(canvas, nodes, project(bodies, [...targets, small], gap, canvas.style));
 }
 function clearBox(canvas, stack2, gap) {
-  const full = expandedBox(canvas, stack2);
-  if (full === void 0) return { positions: {}, points: {} };
-  const nodes = canvasNodes(canvas).filter((node) => node.stack !== stack2);
-  const bodies = [...nodes.map((node) => bodyOf(node)), fixedBox(full, "inside")];
-  return changesOf(canvas, nodes, project(bodies, bodies, gap));
+  const covers = coveredBoxes(canvas, stack2);
+  if (covers.length === 0) return NO_CHANGES;
+  const nodes = roomNodes(canvas).filter((node) => node.stack !== stack2);
+  const fixed = covers.map((box) => ({ ...box, holder: stack2, asOne: true, fixed: "inside" }));
+  const bodies = [...nodes.map((node) => bodyOf(node)), ...fixed];
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style));
 }
 function makeRoom(canvas, added, moved, gap) {
-  const nodes = canvasNodes(canvas);
+  const holds2 = (stack2, of) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => of.has(block));
+  const split = new Set(Object.keys(canvas.board.stacks).filter((stack2) => !canvas.collapsed.has(stack2) && holds2(stack2, added.blocks)));
   const push = (node) => {
-    if (node.kind === "stack") return added.stacks.has(node.id) ? "all" : void 0;
+    const stack2 = asStack(node);
+    if (stack2 !== null) {
+      if (added.stacks.has(stack2) || holds2(stack2, added.blocks)) return "all";
+      return holds2(stack2, moved) ? "none" : void 0;
+    }
     if (added.blocks.has(node.id)) return "all";
     return moved.has(node.id) ? "none" : void 0;
   };
+  return pushing(canvas, roomNodes(canvas, split), push, gap);
+}
+function clearStacks(canvas, stacks, kept2, gap) {
+  const nodes = roomNodes(canvas);
+  const holds2 = (stack2) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
+  const push = (node) => {
+    const stack2 = asStack(node);
+    if (stack2 === null) return kept2.blocks.has(node.id) ? "none" : void 0;
+    if (stacks.has(stack2)) return "all";
+    return kept2.stacks.has(stack2) || holds2(stack2) ? "none" : void 0;
+  };
+  const grown = nodes.filter((node) => push(node) === "all").map((node) => node.box);
+  const crowded = nodes.some((node) => push(node) === void 0 && grown.some((box) => overlaps(node.box, box, gap - LEAST)));
+  return crowded ? pushing(canvas, nodes, push, gap) : NO_CHANGES;
+}
+function clearEach(canvas, stacks, kept2, gap) {
+  return stacks.reduce((done, stack2) => merged(done, clearStacks(changed(canvas, done), /* @__PURE__ */ new Set([stack2]), kept2, gap)), NO_CHANGES);
+}
+function pushing(canvas, nodes, push, gap) {
   const bodies = nodes.map((node) => bodyOf(node, push(node)));
-  return changesOf(canvas, nodes, project(bodies, bodies, gap), (i) => bodies[i]?.fixed !== void 0);
+  return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style), (i) => bodies[i]?.fixed !== void 0);
+}
+function asStack(node) {
+  if (node.kind === "stack") return node.id;
+  return node.asOne ? node.stack : null;
+}
+function roomNodes(canvas, split = /* @__PURE__ */ new Set()) {
+  const whole2 = (stack2) => canvas.style === "box" && !split.has(stack2);
+  const blocks = canvasNodes(canvas).flatMap((node) => {
+    if (node.kind !== "block") return [];
+    if (node.stack === null || split.has(node.stack)) return [{ ...node, asOne: false }];
+    return whole2(node.stack) ? [] : [{ ...node, box: padded(node.box, STACK_PADDING), asOne: true }];
+  });
+  const parts = Object.keys(canvas.board.stacks).flatMap((stack2) => {
+    const head = canvas.style === "box" || split.has(stack2) ? void 0 : stackHead(canvas, stack2);
+    if (head === void 0) return [];
+    const boxes = canvas.style === "hull" ? coveredBoxes(canvas, stack2) : [head.box];
+    return boxes.map((box) => ({ kind: "part", id: stack2, box, stack: stack2, asOne: true }));
+  });
+  const stacks = Object.keys(canvas.board.stacks).flatMap((stack2) => {
+    const expanded = !canvas.collapsed.has(stack2) && canvas.points[stack2] === void 0;
+    if (expanded && !whole2(stack2)) return [];
+    const box = shownBox(canvas, stack2);
+    return box === void 0 ? [] : [{ kind: "stack", id: stack2, box, stack: stack2, asOne: false }];
+  });
+  return [...blocks, ...parts, ...stacks];
 }
 function bodyOf(node, fixed) {
-  const holder = node.kind === "block" ? node.stack : null;
-  return { ...node.box, holder, ...fixed === void 0 ? {} : { fixed } };
+  const holder = node.kind === "stack" ? null : node.stack;
+  return { ...node.box, holder, ...node.asOne ? { asOne: true } : {}, ...fixed === void 0 ? {} : { fixed } };
 }
 function fixedBox(box, push) {
   return { ...box, holder: null, fixed: push };
@@ -927,11 +1231,15 @@ function fixedBox(box, push) {
 function changesOf(canvas, nodes, places, skip) {
   const positions = {};
   const points2 = {};
+  const moves3 = /* @__PURE__ */ new Map();
   for (const [i, node] of nodes.entries()) {
     const place = places[i];
     if (place === void 0 || skip?.(i) === true) continue;
-    const [dx, dy] = [place.x - node.box.x, place.y - node.box.y];
-    if (Math.hypot(dx, dy) < LEAST) continue;
+    const stack2 = node.kind === "stack" ? null : asStack(node);
+    const first = stack2 === null ? void 0 : moves3.get(stack2);
+    const [dx, dy] = first === void 0 ? [place.x - node.box.x, place.y - node.box.y] : [first.x, first.y];
+    if (stack2 !== null && first === void 0) moves3.set(stack2, { x: dx, y: dy });
+    if (node.kind === "part" || Math.hypot(dx, dy) < LEAST) continue;
     const changes = nodeChanges(canvas, node, shifted(node.box, dx, dy));
     Object.assign(positions, changes.positions);
     Object.assign(points2, changes.points);
@@ -1112,25 +1420,25 @@ function placeAdded(canvas, added, moved, layout, placement = layout.placement) 
 
 // srcts/actions/paste.ts
 var COPY = " (copy)";
-function pasteBatch(board, read, point, mint) {
-  const blocks = renamed(Object.keys(read.blocks), board.blocks, mint);
-  const stacks = renamed(Object.keys(read.stacks), board.stacks, mint);
+function pasteBatch(board, read, point, core) {
+  const blocks = renamed(Object.keys(read.blocks), board.blocks, core);
+  const stacks = renamed(Object.keys(read.stacks), board.stacks, core);
   const pastedLinks = Object.entries(read.links).filter(([, link]) => blocks.has(link.from) && blocks.has(link.to));
   const links = renamed(
     pastedLinks.map(([id]) => id),
     board.links,
-    mint
+    core
   );
   const batch = [];
   for (const [id, block] of Object.entries(read.blocks)) {
     batch.push({
-      id: "blockr.core-add_block",
+      id: core.id("blockr.core", "add_block"),
       args: { registry_id: block.registry_id, id: newId(blocks, id), name: block.name, state: block.state }
     });
   }
   for (const [id, stack2] of Object.entries(read.stacks)) {
     batch.push({
-      id: "blockr.core-add_stack",
+      id: core.id("blockr.core", "add_stack"),
       args: {
         id: newId(stacks, id),
         name: `${stack2.name}${COPY}`,
@@ -1141,7 +1449,7 @@ function pasteBatch(board, read, point, mint) {
   }
   for (const [id, link] of pastedLinks) {
     batch.push({
-      id: "blockr.core-add_link",
+      id: core.id("blockr.core", "add_link"),
       args: {
         id: newId(links, id),
         from: newId(blocks, link.from),
@@ -1151,14 +1459,14 @@ function pasteBatch(board, read, point, mint) {
     });
   }
   const moved = positionsOf(board, read, blocks, stacks, point);
-  if (moved !== void 0) batch.push({ id: "blockr.graph-change_position", args: moved });
+  if (moved !== void 0) batch.push({ id: core.id("blockr.graph", "change_position"), args: moved });
   return batch;
 }
-function renamed(ids, collection, mint) {
+function renamed(ids, collection, core) {
   const minted = /* @__PURE__ */ new Map();
   const taken = /* @__PURE__ */ new Set();
   for (const id of ids) {
-    const next = mint((candidate) => Object.hasOwn(collection, candidate) || taken.has(candidate));
+    const next = core.mintId((candidate) => Object.hasOwn(collection, candidate) || taken.has(candidate));
     taken.add(next);
     minted.set(id, next);
   }
@@ -1199,10 +1507,10 @@ function shiftedCanvas(canvas, dx, dy) {
 }
 
 // srcts/actions/actions.ts
-var COPY2 = "blockr.graph-copy_action";
-var CUT = "blockr.graph-cut_action";
-var PASTE = "blockr.graph-paste_action";
-var LAYOUT = "blockr.graph-layout_action";
+var COPY2 = "copy_action";
+var CUT = "cut_action";
+var PASTE = "paste_action";
+var LAYOUT = "layout_action";
 var NOTHING_TO_PASTE = "The clipboard holds no board objects to paste.";
 var CLIPBOARD_UNREAD = "The browser did not let the page read the clipboard.";
 var told;
@@ -1229,8 +1537,8 @@ var graphBoardActions = [
     run(_board, target, core) {
       const { blocks, stacks } = copy(target, core);
       return [
-        ...blocks.map((id) => ({ id: "blockr.core-remove_block", args: { id } })),
-        ...stacks.map((id) => ({ id: "blockr.core-remove_stack", args: { id } }))
+        ...blocks.map((id) => ({ id: core.id("blockr.core", "remove_block"), args: { id } })),
+        ...stacks.map((id) => ({ id: core.id("blockr.core", "remove_stack"), args: { id } }))
       ];
     }
   },
@@ -1245,7 +1553,7 @@ var graphBoardActions = [
       told?.();
       told = void 0;
       const tell = (severity, message, code) => {
-        told = core.notifications.notify(GRAPH, { severity, message, code, about: null });
+        told = core.notifications.notify(core.id(GRAPH.package, GRAPH.id), { severity, message, code, about: null });
       };
       const point = notedPoint();
       const text = await readClipboard(document);
@@ -1261,9 +1569,9 @@ var graphBoardActions = [
         else tell("message", NOTHING_TO_PASTE, "nothing_to_paste");
         return void 0;
       }
-      const batch = pasteBatch(core.store.board(), read.board, point, (taken) => core.mintId(taken));
+      const batch = pasteBatch(core.store.board(), read.board, point, core);
       if (batch.length > 0) return batch;
-      if (!read.dropped.some((dropped) => "block" in dropped)) tell("message", NOTHING_TO_PASTE, "nothing_to_paste");
+      if (!read.dropped.some((dropped) => "block" in dropped.about)) tell("message", NOTHING_TO_PASTE, "nothing_to_paste");
       return void 0;
     }
   },
@@ -1347,7 +1655,9 @@ function layOut(dagre, canvas, settings) {
       if (point !== void 0) positions[block] = { x: point.x + dx, y: point.y + dy };
     }
   }
-  return { positions, points: points2 };
+  const laid = { positions, points: points2 };
+  const expanded = Object.entries(board.stacks).flatMap(([id, stack2]) => stack2.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []);
+  return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, gap));
 }
 function blockNode(block) {
   return `block:${block}`;
@@ -1368,7 +1678,7 @@ function loadDagre() {
 
 // srcts/patches/patches.ts
 function at(plugin, ...segments) {
-  return pointer(["plugins", plugin, ...segments]);
+  return pointer(["plugins", plugin.package, plugin.id, ...segments]);
 }
 function changePatches(state, changes, plugin) {
   const set = (part, id, value) => ({
@@ -1437,7 +1747,7 @@ var stack = { type: "string", description: "The id of a stack of the board." };
 // srcts/commands/layout.ts
 var layoutCommands = [
   command({
-    id: "blockr.graph-relayout",
+    id: "relayout",
     label: "Lay out again",
     description: "Lays the whole board out again, every block and every stack that holds no block, with the direction and the spacing given, which the DAG keeps from then on, or with those it holds where they are left out. It moves every block, so run it before placing blocks by hand, never after.",
     args: object({
@@ -1468,7 +1778,7 @@ var layoutCommands = [
     }
   }),
   command({
-    id: "blockr.graph-set_placement",
+    id: "set_placement",
     label: "Set placement",
     description: "Sets how the DAG places the blocks that later edits add: repulsion keeps a new block where it starts and moves the blocks around it out of its way, and beside moves the new block on to the nearest free spot and moves no other block. It moves no block itself.",
     args: object(
@@ -1483,7 +1793,7 @@ var layoutCommands = [
     }
   }),
   command({
-    id: "blockr.graph-set_snap",
+    id: "set_snap",
     label: "Set snapping",
     description: "Sets whether the DAG snaps every position that it sets to a multiple of the snap size, and the snap size, in pixels of the canvas. It moves no block itself: the next move or layout snaps.",
     args: object({
@@ -1495,6 +1805,20 @@ var layoutCommands = [
     run(board, { snap, snap_size }) {
       const state = graphState(board);
       return state === void 0 ? [] : { patches: settingPatches(state, { snap, snap_size }) };
+    }
+  }),
+  command({
+    id: "set_stack_style",
+    label: "Set stack style",
+    description: "Sets how the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box, in the same step.",
+    args: object(
+      { stack_style: setting("stack_style", "How the DAG draws a stack that shows its blocks.") },
+      ["stack_style"]
+    ),
+    preflight: (board, _args, context) => passes(stateFailures(board), context),
+    run(board, { stack_style }) {
+      const state = graphState(board);
+      return state === void 0 ? [] : { patches: settingPatches(state, { stack_style }) };
     }
   })
 ];
@@ -1517,7 +1841,7 @@ function emptied(state) {
 // srcts/commands/positions.ts
 var positionCommands = [
   command({
-    id: "blockr.graph-change_position",
+    id: "change_position",
     label: "Move blocks",
     description: "Moves blocks, and stacks that hold no block, to the positions given, as a drag on the canvas does. A block's position is the centre of its node, which holds its mark and its name below it. A stack that holds blocks has no position of its own, since its box fits its blocks, so move its blocks instead. A position given for a block that the same batch adds is where the DAG starts to place it, after the command that adds it. Every block and stack left out stays where it is.",
     args: object({
@@ -1626,7 +1950,7 @@ function difference(first, second) {
 // srcts/commands/stacks.ts
 var stackCommands = [
   command({
-    id: "blockr.graph-collapse_stack",
+    id: "collapse_stack",
     label: "Collapse or expand stack",
     description: "Collapses a stack, which then shows as a small box that holds its name and the number of its blocks, while the blocks around it close up on it, or expands a collapsed stack, putting back the blocks that its collapse moved. A stack that holds no block cannot collapse.",
     args: object(
@@ -1661,6 +1985,7 @@ var stackCommands = [
 var graphCommands = [...positionCommands, ...layoutCommands, ...stackCommands];
 
 // srcts/plugin/after-step.ts
+var LEAST2 = 0.5;
 function afterStep(board, before, plugin) {
   const state = graphState(board, plugin);
   if (state === void 0) return [];
@@ -1674,7 +1999,7 @@ function afterStep(board, before, plugin) {
   const moved = new Set(
     Object.keys(board.blocks).filter((block) => !added.blocks.has(block) && !samePoint(prior?.positions[block], state.positions[block]))
   );
-  const placed2 = added.blocks.size + added.stacks.size === 0 ? { positions: {}, points: {} } : placeAdded(canvasOf(board, state), added, moved, state.layout);
+  const placed2 = added.blocks.size + added.stacks.size === 0 ? NO_CHANGES : placeAdded(canvasOf(board, state), added, moved, state.layout);
   const entries = {};
   const emptied2 = /* @__PURE__ */ new Set();
   for (const [id, stack2] of Object.entries(board.stacks)) {
@@ -1688,18 +2013,74 @@ function afterStep(board, before, plugin) {
       entries[id] = null;
     }
   }
+  const points2 = Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => entry !== null && isPoint(entry) ? [[id, entry]] : []));
+  const canvas = changed(canvasOf(board, state), merged(placed2, { positions: {}, points: points2 }));
+  const grown = prior === void 0 ? /* @__PURE__ */ new Set() : grownStacks(canvasOf(before, prior), canvas);
+  const kept2 = {
+    blocks: /* @__PURE__ */ new Set([...added.blocks, ...moved]),
+    stacks: /* @__PURE__ */ new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))])
+  };
+  const switched = prior !== void 0 && prior.layout.stack_style !== state.layout.stack_style;
+  const expanded = (id) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
+  const gap = gapOf(state.layout.spacing);
+  const cleared = switched ? clearEach(
+    canvas,
+    Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
+    kept2,
+    gap
+  ) : grown.size === 0 ? NO_CHANGES : clearStacks(canvas, grown, kept2, gap);
+  const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
+  const changes = merged(placed2, room);
   const pushed = (ids, of) => [...ids].filter((id) => !of.has(id));
   return [
-    ...changePatches(state, placed2, plugin),
+    ...changePatches(state, changes, plugin),
     ...unmovedPatches(
       state,
-      pushed(Object.keys(placed2.positions), added.blocks),
-      pushed(Object.keys(placed2.points), added.stacks),
+      pushed(Object.keys(changes.positions), added.blocks),
+      pushed(Object.keys(changes.points), added.stacks),
       plugin,
       emptied2
     ),
     ...entryPatches(state, entries, plugin)
   ];
+}
+function movedStack(prior, state, stack2) {
+  const [was, now] = [prior?.stacks[stack2], state.stacks[stack2]];
+  return was !== void 0 && now !== void 0 && isPoint(was) && isPoint(now) && !samePoint(was, now);
+}
+function grownStacks(before, after) {
+  const grown = /* @__PURE__ */ new Set();
+  for (const [id, stack2] of Object.entries(after.board.stacks)) {
+    const now = shownBox(after, id);
+    if (now === void 0) continue;
+    const was = shownBox(before, id);
+    const filled = stack2.blocks.length > 0 !== (before.board.stacks[id]?.blocks.length ?? 0) > 0;
+    if (was === void 0 || filled) grown.add(id);
+    else if (reshaped(before, after, id) && reaches(before, after, id, was, now)) grown.add(id);
+  }
+  return grown;
+}
+function reaches(before, after, stack2, was, now) {
+  if (after.collapsed.has(stack2) || before.collapsed.has(stack2)) return !within(now, was);
+  const old = coveredBoxes(before, stack2);
+  return coveredBoxes(after, stack2).some((box) => !old.some((other) => within(box, other)));
+}
+function reshaped(before, after, stack2) {
+  if (before.board.stacks[stack2]?.name !== after.board.stacks[stack2]?.name) return true;
+  const was = before.board.stacks[stack2]?.blocks ?? [];
+  const now = after.board.stacks[stack2]?.blocks ?? [];
+  if (was.length !== now.length || now.some((block) => !was.includes(block))) return true;
+  let by;
+  for (const block of now) {
+    const [a, b] = [boxOfBlock(before, block), boxOfBlock(after, block)];
+    if (a === void 0 || b?.w !== a.w) return true;
+    by ??= { x: b.x - a.x, y: b.y - a.y };
+    if (Math.abs(b.x - a.x - by.x) >= LEAST2 || Math.abs(b.y - a.y - by.y) >= LEAST2) return true;
+  }
+  return false;
+}
+function within(inner, outer) {
+  return Math.abs(inner.x - outer.x) + inner.w / 2 <= outer.w / 2 + LEAST2 && Math.abs(inner.y - outer.y) + inner.h / 2 <= outer.h / 2 + LEAST2;
 }
 function samePoint(a, b) {
   return a === b || a !== void 0 && a.x === b?.x && a.y === b.y;
@@ -1799,7 +2180,7 @@ function update(delta, board, plugin) {
   const blocks = removed(delta.blocks?.rm, delta.blocks?.add);
   const stacks = removed(delta.stacks?.rm, delta.stacks?.add);
   if (blocks.length === 0 && stacks.length === 0) return [];
-  const stored = board.plugins[plugin];
+  const stored = board.plugins[plugin.package]?.[plugin.id];
   const state = stored === void 0 ? void 0 : patched(stored, delta.patches ?? [], plugin);
   if (!isGraphState(state)) return [];
   const remove = (part, id) => ({ op: "remove", path: at(plugin, part, id) });
@@ -1827,14 +2208,15 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  useReactFlow
-} from "./xyflow-82a19db7.js";
+  useReactFlow,
+  ViewportPortal
+} from "./xyflow-620d14df.js";
 
 // srcts/ui/actions.ts
 import { useEffect, useMemo, useRef } from "react";
 
 // srcts/ui/added.ts
-function startAt(after, deltas, point) {
+function startAt(after, deltas, point, core) {
   const blocks = /* @__PURE__ */ new Set();
   const stacks = /* @__PURE__ */ new Set();
   for (const delta of deltas) {
@@ -1847,10 +2229,12 @@ function startAt(after, deltas, point) {
   const [first] = linkOrder(after, blocks);
   if (first !== void 0) {
     const at2 = freeAt(after, state, blockBox(point, after.blocks[first]?.name ?? ""));
-    return [{ id: "blockr.graph-change_position", args: { positions: { [first]: at2 } } }];
+    return [{ id: core.id("blockr.graph", "change_position"), args: { positions: { [first]: at2 } } }];
   }
   const [stack2] = stacks;
-  if (stack2 !== void 0) return [{ id: "blockr.graph-change_position", args: { stacks: { [stack2]: freeAt(after, state, stackBoxAt(point)) } } }];
+  if (stack2 !== void 0) {
+    return [{ id: core.id("blockr.graph", "change_position"), args: { stacks: { [stack2]: freeAt(after, state, stackBoxAt(point)) } } }];
+  }
   return [];
 }
 function freeAt(board, state, box) {
@@ -1882,7 +2266,7 @@ function graphActions({ core, element, toCanvas, refuse, panel }) {
     } catch {
       return [];
     }
-    return startAt(after, deltas, point);
+    return startAt(after, deltas, point, core);
   };
   const notifierAt = (client) => (notifications) => {
     refuse(client, notifications.map((notification) => notification.message).join("\n"));
@@ -1948,6 +2332,85 @@ function useGraph() {
   return graph;
 }
 
+// srcts/shape/shape.ts
+import { BubbleSets } from "./bubblesets-0382f1ff.js";
+var REACH3 = 50;
+var STRIP = 10;
+var STRIP_REACH = 20;
+var CELL = 4;
+var SAMPLE = 4;
+var KEPT = 256;
+var OPTIONS = {
+  nodeR0: STACK_PADDING,
+  nodeR1: REACH3,
+  edgeR0: STRIP,
+  edgeR1: STRIP_REACH,
+  morphBuffer: STACK_PADDING,
+  pixelGroup: CELL
+};
+var shapes = /* @__PURE__ */ new Map();
+function stackShape(canvas, stack2, moving = NO_CHANGES) {
+  if (canvas.style === "box" || canvas.collapsed.has(stack2) || canvas.points[stack2] !== void 0) return void 0;
+  const blocks = (canvas.board.stacks[stack2]?.blocks ?? []).flatMap((block) => boxOfBlock(canvas, block) ?? []);
+  const head = headOf(canvas.style, blocks, canvas.board.stacks[stack2]?.name ?? "");
+  if (head === void 0) return void 0;
+  if (canvas.style === "hull") return { points: hullOf(blocks, head) };
+  const members = [...blocks, padded(head.row, HEAD_MARGIN - STACK_PADDING)];
+  const around = bounds([...blocks, head.box]) ?? head.box;
+  const near = { ...around, w: around.w + 4 * REACH3, h: around.h + 4 * REACH3 };
+  const heads = Object.keys(canvas.board.stacks).flatMap((other) => {
+    const row = other === stack2 || movesStack(canvas, other, moving) ? void 0 : stackHead(canvas, other)?.row;
+    return row === void 0 ? [] : [row];
+  });
+  const others = [
+    ...canvasNodes(canvas).filter((node) => node.stack !== stack2 && !moves2(canvas, node, moving)).map((node) => node.box),
+    ...heads
+  ].filter((box) => overlaps(box, near));
+  const key = JSON.stringify([members, others].map((boxes) => boxes.map(({ x, y, w, h }) => [x, y, w, h])));
+  const kept2 = shapes.get(key);
+  if (kept2 !== void 0) {
+    shapes.delete(key);
+    shapes.set(key, kept2);
+    return kept2;
+  }
+  const shape = drawn(members, others) ?? boxShape(expandedBox(canvas, stack2) ?? around);
+  shapes.set(key, shape);
+  if (shapes.size > KEPT) shapes.delete(shapes.keys().next().value ?? key);
+  return shape;
+}
+function shapePath(shape, origin) {
+  const at2 = (value) => String(Math.round(value * 10) / 10);
+  const points2 = shape.points.map((point) => `${at2(point.x - origin.x)},${at2(point.y - origin.y)}`);
+  return points2.length === 0 ? "" : `M${points2.join("L")}Z`;
+}
+function moves2(canvas, node, moving) {
+  if (node.kind === "block") return Object.hasOwn(moving.positions, node.id);
+  return movesStack(canvas, node.id, moving);
+}
+function movesStack(canvas, stack2, moving) {
+  if (Object.hasOwn(moving.points, stack2)) return true;
+  return (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => Object.hasOwn(moving.positions, block));
+}
+function drawn(members, others) {
+  const rect = (box) => ({ x: box.x - box.w / 2, y: box.y - box.h / 2, width: box.w, height: box.h });
+  const sets = new BubbleSets(OPTIONS);
+  sets.pushMember(...members.map(rect));
+  sets.pushNonMember(...others.map(rect));
+  const path = sets.compute().sample(SAMPLE).simplify(0).bSplines().simplify(0);
+  return path.length < 3 ? void 0 : { points: path.points.map(({ x, y }) => ({ x: x + CELL / 2, y: y + CELL / 2 })) };
+}
+function boxShape(box) {
+  const [left, right, top, bottom] = [box.x - box.w / 2, box.x + box.w / 2, box.y - box.h / 2, box.y + box.h / 2];
+  return {
+    points: [
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: right, y: bottom },
+      { x: left, y: bottom }
+    ]
+  };
+}
+
 // srcts/ui/ids.ts
 function blockNode2(block) {
   return `b:${block}`;
@@ -1981,7 +2444,7 @@ var DOT_ROOM = DOT_REACH + GROWN;
 var NEXT = "next";
 var DOTS = "...";
 function elementsOf(drawing) {
-  const { canvas, registry, layout, selected, hovered, locked, spread } = drawing;
+  const { canvas, registry, layout, selected, hovered, locked, spread, dragging = NO_CHANGES } = drawing;
   const { board } = canvas;
   const held = stackOf(board);
   const boxes = /* @__PURE__ */ new Map();
@@ -2011,6 +2474,9 @@ function elementsOf(drawing) {
     if (box === void 0) continue;
     const shows = stack2.blocks.length === 0 ? "empty" : canvas.collapsed.has(id) ? "collapsed" : "expanded";
     const handles = shows === "collapsed" ? stackHandles(box, links, stackNode2(id)) : [];
+    const corner = { x: box.x - box.w / 2, y: box.y - box.h / 2 };
+    const shape = shows === "expanded" ? stackShape(canvas, id, dragging) : void 0;
+    const head = shows === "expanded" ? stackHead(canvas, id)?.row : void 0;
     stackNodes.push({
       id: stackNode2(id),
       type: "stack",
@@ -2020,7 +2486,19 @@ function elementsOf(drawing) {
       measured: { width: box.w, height: box.h },
       handles: handles.map(nodeHandle),
       selected: selected.has(stackNode2(id)),
-      data: { kind: "stack", stack: id, name: stack2.name, color: stack2.color, count: stack2.blocks.length, shows, handles }
+      ...shape === void 0 ? {} : { style: { pointerEvents: "none" } },
+      data: {
+        kind: "stack",
+        stack: id,
+        name: stack2.name,
+        color: stack2.color,
+        count: stack2.blocks.length,
+        shows,
+        handles,
+        shape: shape === void 0 ? "" : shapePath(shape, corner),
+        head: head === void 0 ? null : { x: head.x - head.w / 2, y: head.y - head.h / 2, width: head.w, end: canvas.style === "box" ? "right" : "left" },
+        style: canvas.style
+      }
     });
   }
   const nodes = [];
@@ -2028,7 +2506,7 @@ function elementsOf(drawing) {
     const point = canvas.positions[id];
     const stack2 = held.get(id);
     if (point === void 0 || stack2 !== void 0 && canvas.collapsed.has(stack2)) continue;
-    const entry = registry[block.registry_id];
+    const entry = registry.get(block.registry_id);
     const width = blockWidth(block.name);
     const spreading = spread?.node === blockNode2(id) ? spread.side : null;
     const handles = blockHandles({ board, id, entry, width, layout, links, byId, locked, spreading });
@@ -2343,40 +2821,11 @@ function keyMoves(canvas, moved, layout) {
   }
   return changes;
 }
-function joins(start2, moves2, nodes) {
-  const held = stackOf(start2.board);
-  const boxes = [];
-  for (const stack2 of Object.keys(start2.board.stacks)) {
-    const box = shownBox(start2, stack2);
-    if (box !== void 0) boxes.push([stack2, box]);
-  }
-  const joined = /* @__PURE__ */ new Map();
-  for (const node of nodes) {
-    const object2 = objectOf(node);
-    if (object2 === void 0 || !("block" in object2)) continue;
-    const point = moves2.positions[object2.block];
-    if (point === void 0) continue;
-    const own = held.get(object2.block);
-    const holding = boxes.filter(([stack2, box]) => stack2 !== own && contains(box, point)).sort(([, a], [, b]) => a.w * a.h - b.w * b.h);
-    const [first] = holding;
-    if (first !== void 0) joined.set(object2.block, first[0]);
-  }
-  return joined;
-}
-function contains(box, point) {
-  return Math.abs(point.x - box.x) <= box.w / 2 && Math.abs(point.y - box.y) <= box.h / 2;
-}
-function movesBatch(canvas, moves2, joined = /* @__PURE__ */ new Map()) {
-  const positions = movedOnly(canvas.positions, moves2.positions);
-  const stacks = movedOnly(canvas.points, moves2.points);
-  const batch = [];
-  for (const [stack2, blocks] of joiningBlocks(canvas.board, joined)) {
-    batch.push({ id: "blockr.core-change_stack", args: { id: stack2, blocks } });
-  }
-  if (Object.keys(positions).length > 0 || Object.keys(stacks).length > 0) {
-    batch.push({ id: "blockr.graph-change_position", args: { positions, stacks } });
-  }
-  return batch;
+function movesBatch(canvas, moves3, core) {
+  const positions = movedOnly(canvas.positions, moves3.positions);
+  const stacks = movedOnly(canvas.points, moves3.points);
+  if (Object.keys(positions).length === 0 && Object.keys(stacks).length === 0) return [];
+  return [{ id: core.id("blockr.graph", "change_position"), args: { positions, stacks } }];
 }
 function movedOnly(from, moved) {
   const out = {};
@@ -2386,18 +2835,10 @@ function movedOnly(from, moved) {
   }
   return out;
 }
-function joiningBlocks(board, joined) {
-  const stacks = /* @__PURE__ */ new Map();
-  for (const block of Object.keys(board.blocks)) {
-    const stack2 = joined.get(block);
-    if (stack2 === void 0) continue;
-    stacks.set(stack2, [...stacks.get(stack2) ?? board.stacks[stack2]?.blocks ?? [], block]);
-  }
-  return stacks;
-}
 
 // srcts/ui/nodes.tsx
-import { Button, useNotified, useStatus } from "@blockr/core/react";
+import { useNotified, useStatus } from "@blockr/core/react";
+import { Button } from "@blockr/ui";
 import { memo as memo2 } from "react";
 
 // srcts/ui/status-dot.ts
@@ -2421,7 +2862,7 @@ function isOutputError({ severity, source }) {
 }
 
 // srcts/ui/tip.tsx
-import { Focusable, Tooltip, TooltipTrigger } from "@blockr/core/react";
+import { Focusable, Tooltip, TooltipTrigger } from "@blockr/ui";
 import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var DELAY = 600;
 function Tip({ label, children }) {
@@ -2434,6 +2875,7 @@ function Tip({ label, children }) {
 // srcts/ui/nodes.tsx
 import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var UNCATEGORIZED = "uncategorized";
+var DOUBLE_CLICK = 500;
 function categoryOf(entry) {
   return entry === void 0 || entry.category === "" ? UNCATEGORIZED : entry.category;
 }
@@ -2497,6 +2939,7 @@ function GraphHandle({ node, handle }) {
       isConnectable: handle.connectable,
       className: "blockr-graph-handle",
       style,
+      role: "button",
       "aria-label": handle.label,
       "data-crowded": handle.crowded ? "" : void 0,
       onPointerEnter: () => {
@@ -2520,36 +2963,42 @@ function handleTarget(block, handle) {
 }
 function DrawnStack({ data, selected }) {
   const { core } = useGraph();
-  const color = data.color ?? "var(--bc-color-border-default)";
+  const color = data.color ?? "var(--bk-color-border)";
   const count = `${String(data.count)} ${data.count === 1 ? "block" : "blocks"}`;
-  const collapse2 = data.shows === "empty" ? null : /* @__PURE__ */ jsx3(
-    Button,
-    {
-      variant: "quiet",
-      className: "blockr-graph-collapse nodrag",
-      "aria-label": data.shows === "collapsed" ? `Expand ${data.name}` : `Collapse ${data.name}`,
-      onPress: () => {
-        void core.commands.run("blockr.graph-collapse_stack", { stack: data.stack, collapsed: data.shows !== "collapsed" });
-      },
-      children: /* @__PURE__ */ jsx3(Chevron, { collapsed: data.shows === "collapsed" })
-    }
-  );
+  const toggle = (target) => {
+    dropDoubleClick(target.closest(".react-flow") ?? target.ownerDocument);
+    void core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: data.stack, collapsed: data.shows !== "collapsed" });
+  };
   return /* @__PURE__ */ jsx3(
     "div",
     {
       className: "blockr-graph-stack",
       "data-shows": data.shows,
+      "data-style": data.style,
       "data-selected": selected ? "" : void 0,
       style: { "--blockr-graph-stack-color": color },
       children: data.shows === "expanded" ? /* @__PURE__ */ jsxs3(Fragment2, { children: [
-        /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: data.name }),
-        collapse2
+        data.shape === "" ? null : /* @__PURE__ */ jsx3("svg", { className: "blockr-graph-stack-shape", "aria-hidden": "true", children: /* @__PURE__ */ jsx3("path", { d: data.shape }) }),
+        data.head === null ? null : /* @__PURE__ */ jsx3(ViewportPortal, { children: /* @__PURE__ */ jsx3(
+          Head,
+          {
+            name: data.name,
+            collapsed: false,
+            onPress: toggle,
+            end: data.head.end,
+            style: {
+              left: data.head.end === "right" ? data.head.x + data.head.width : data.head.x,
+              top: data.head.y,
+              maxWidth: data.head.width,
+              "--blockr-graph-stack-color": color
+            }
+          }
+        ) })
       ] }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsxs3("span", { className: "blockr-graph-stack-title", children: [
-          /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-label", children: data.name }),
+          data.shows === "empty" ? /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-label", children: data.name }) : /* @__PURE__ */ jsx3(Head, { name: data.name, collapsed: true, onPress: toggle }),
           /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-count", children: count })
         ] }),
-        collapse2,
         data.handles.map((handle) => /* @__PURE__ */ jsx3(
           Handle,
           {
@@ -2566,6 +3015,41 @@ function DrawnStack({ data, selected }) {
     }
   );
 }
+function Head({
+  name,
+  collapsed,
+  onPress,
+  end,
+  style
+}) {
+  return /* @__PURE__ */ jsxs3(
+    Button,
+    {
+      variant: "quiet",
+      className: "blockr-graph-stack-head nodrag nopan",
+      "data-end": end,
+      style,
+      "aria-label": `${collapsed ? "Expand" : "Collapse"} ${name}`,
+      onPress: (event) => {
+        onPress(event.target);
+      },
+      children: [
+        /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-name", children: name }),
+        /* @__PURE__ */ jsx3("span", { className: "blockr-graph-stack-chevron", children: /* @__PURE__ */ jsx3(Chevron, { collapsed }) })
+      ]
+    }
+  );
+}
+function dropDoubleClick(root) {
+  const drop = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  root.addEventListener("dblclick", drop, { capture: true, once: true });
+  setTimeout(() => {
+    root.removeEventListener("dblclick", drop, { capture: true });
+  }, DOUBLE_CLICK);
+}
 function Chevron({ collapsed }) {
   return /* @__PURE__ */ jsx3("svg", { width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true", "data-collapsed": collapsed ? "" : void 0, children: /* @__PURE__ */ jsx3("path", { d: "M3 4.5 L6 7.5 L9 4.5", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" }) });
 }
@@ -2574,12 +3058,12 @@ function Chevron({ collapsed }) {
 function selectedIds(objects) {
   return new Set(objects.flatMap((object2) => idOf(object2) ?? []));
 }
-function selectionAfter(current, drawn, changes, rectangle) {
+function selectionAfter(current, drawn2, changes, rectangle) {
   const additive = changes.every((change) => change.selected);
   const ids = /* @__PURE__ */ new Map();
   for (const object2 of current) {
     const id = idOf(object2);
-    const kept2 = id !== void 0 && drawn.has(id) ? true : additive;
+    const kept2 = id !== void 0 && drawn2.has(id) ? true : additive;
     if (kept2) ids.set(id ?? `other:${JSON.stringify(object2)}`, object2);
   }
   for (const { id, selected } of changes) {
@@ -2653,22 +3137,23 @@ function Canvas({ hovered, spread, size, onRefusal }) {
   const { layout } = state;
   const locked = core.lock.board;
   const registry = core.blockRegistry();
-  const [moves2, setMovesState] = useState(NO_MOVES);
+  const [moves3, setMovesState] = useState(NO_MOVES);
   const movesRef = useRef2(NO_MOVES);
   const setMoves = useCallback((next) => {
     movesRef.current = next;
     setMovesState(next);
   }, []);
+  const [dragged, setDragged] = useState(NO_MOVES);
   const base = useMemo2(() => canvasOf(board, state), [board, state]);
-  const canvas = useMemo2(() => changed(base, moves2), [base, moves2]);
+  const canvas = useMemo2(() => changed(base, moves3), [base, moves3]);
   const selected = useMemo2(() => selectedIds(selection), [selection]);
   const { nodes, edges } = useMemo2(
-    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread }),
-    [canvas, registry, layout, selected, hovered, locked, spread]
+    () => elementsOf({ canvas, registry, layout, selected, hovered, locked, spread, dragging: dragged }),
+    [canvas, registry, layout, selected, hovered, locked, spread, dragged]
   );
-  const drawn = useRef2({ nodes, edges });
+  const drawn2 = useRef2({ nodes, edges });
   useEffect2(() => {
-    drawn.current = { nodes, edges };
+    drawn2.current = { nodes, edges };
   }, [nodes, edges]);
   const current = useCallback(() => {
     const now = core.store.board();
@@ -2683,17 +3168,18 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       } catch {
       } finally {
         setMoves(NO_MOVES);
+        setDragged(NO_MOVES);
       }
     },
-    [core, setMoves]
+    [core, setMoves, setDragged]
   );
   const drag = useRef2(null);
   const root = useRef2(null);
   const runKeys = useCallback(() => {
     clearTimeout(keyTimer.current);
     if (drag.current !== null || movesRef.current === NO_MOVES) return;
-    void runMoves(movesBatch(current(), movesRef.current));
-  }, [current, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
   useEffect2(
     () => () => {
       clearTimeout(keyTimer.current);
@@ -2710,28 +3196,25 @@ function Canvas({ hovered, spread, size, onRefusal }) {
     [flow]
   );
   const startDrag = useCallback(
-    (lead, dragged) => {
+    (lead, dragged2) => {
       clearTimeout(keyTimer.current);
       const pending = movesRef.current;
       const start2 = changed(current(), pending);
       const from = /* @__PURE__ */ new Map();
-      for (const { id } of dragged) {
+      for (const { id } of dragged2) {
         const point = centreOf(start2, id);
         if (point !== void 0) from.set(id, point);
       }
-      const first = lead ?? dragged[0]?.id;
+      const first = lead ?? dragged2[0]?.id;
       drag.current = first === void 0 ? null : { canvas: start2, pending, from, lead: first };
     },
     [current]
   );
   const endDrag = useCallback(() => {
-    const ended = drag.current;
+    if (drag.current === null) return;
     drag.current = null;
-    if (ended === null) return;
-    const now = movesRef.current;
-    const joined = locked ? /* @__PURE__ */ new Map() : joins(ended.canvas, now, ended.from.keys());
-    void runMoves(movesBatch(current(), now, joined));
-  }, [current, locked, runMoves]);
+    void runMoves(movesBatch(current(), movesRef.current, core));
+  }, [core, current, runMoves]);
   const selects = useRef2([]);
   const clicked = useRef2(null);
   const flushing = useRef2(false);
@@ -2745,8 +3228,8 @@ function Canvas({ hovered, spread, size, onRefusal }) {
     clicked.current = null;
     if (box === "ended") rectangle.current = null;
     const before = core.selection.get();
-    const ids = /* @__PURE__ */ new Set([...drawn.current.nodes.map((node) => node.id), ...drawn.current.edges.map((edge) => edge.id)]);
-    const after = changes.length === 0 ? before : selectionAfter(before, ids, changes, box === "drawing" ? { edges: drawn.current.edges } : void 0);
+    const ids = /* @__PURE__ */ new Set([...drawn2.current.nodes.map((node) => node.id), ...drawn2.current.edges.map((edge) => edge.id)]);
+    const after = changes.length === 0 ? before : selectionAfter(before, ids, changes, box === "drawing" ? { edges: drawn2.current.edges } : void 0);
     const changedSelection = !sameSelection(before, after);
     if (changedSelection) core.selection.set(after);
     if (box === "drawing") return;
@@ -2774,7 +3257,9 @@ function Canvas({ hovered, spread, size, onRefusal }) {
         const from = lead === void 0 ? void 0 : dragging.from.get(lead);
         const to = lead === void 0 ? void 0 : moved.get(lead);
         if (from !== void 0 && to !== void 0) {
-          setMoves(merged(dragging.pending, dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout)));
+          const byDrag = dragMoves(dragging.canvas, dragging.from.keys(), from, to, layout);
+          setMoves(merged(dragging.pending, byDrag));
+          setDragged(byDrag);
         }
       } else if (moved.size > 0) {
         const now = movesRef.current;
@@ -2787,7 +3272,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
         scheduleSelects();
       }
     },
-    [centre, current, layout, runKeys, scheduleSelects, setMoves]
+    [centre, current, layout, runKeys, scheduleSelects, setMoves, setDragged]
   );
   const onEdgesChange = useCallback(
     (changes) => {
@@ -2803,7 +3288,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       if (connection.fromNode === null) return;
       const { fromNode, fromHandle, toNode, toHandle, pointer: pointer2, isValid } = connection;
       if (toNode === null) {
-        const dropped2 = canvasDrop(event, drawn.current.nodes, fromNode.id, fromHandle, root.current);
+        const dropped2 = canvasDrop(event, drawn2.current.nodes, fromNode.id, fromHandle, root.current);
         if (dropped2 !== void 0) {
           void actions.trigger(dropped2.role, dropped2.target, { drop: { client: dropped2.client, canvas: connection.to } });
         }
@@ -2811,7 +3296,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       }
       if (toHandle === null || isValid !== true) return;
       const dropped = fromHandle.type === "source" ? { source: fromNode.id, target: toNode.id, targetHandle: toHandle.id ?? "" } : { source: toNode.id, target: fromNode.id, targetHandle: fromHandle.id ?? "" };
-      const drop = linkDrop(drawn.current.nodes, dropped);
+      const drop = linkDrop(drawn2.current.nodes, dropped);
       if (drop === void 0) return;
       const refuse = (message) => {
         onRefusal({ x: pointer2.x, y: pointer2.y, message });
@@ -2820,7 +3305,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
         refuse(drop.taken);
         return;
       }
-      core.commands.run("blockr.core-add_link", drop.add, "user", {
+      core.commands.run(core.id("blockr.core", "add_link"), drop.add, "user", {
         notifier: (notifications) => {
           refuse(notifications.map((notification) => notification.message).join("\n"));
         }
@@ -2872,12 +3357,12 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       maxZoom: MAX_ZOOM,
       onNodesChange,
       onEdgesChange,
-      onNodeDragStart: (_event, node, dragged) => {
-        startDrag(node.id, dragged);
+      onNodeDragStart: (_event, node, dragged2) => {
+        startDrag(node.id, dragged2);
       },
       onNodeDragStop: endDrag,
-      onSelectionDragStart: (_event, dragged) => {
-        startDrag(void 0, dragged);
+      onSelectionDragStart: (_event, dragged2) => {
+        startDrag(void 0, dragged2);
       },
       onSelectionDragStop: endDrag,
       onNodeClick: (_event, node) => {
@@ -2886,7 +3371,7 @@ function Canvas({ hovered, spread, size, onRefusal }) {
       },
       onNodeDoubleClick: (_event, node) => {
         if (node.data.kind !== "stack" || node.data.shows === "empty") return;
-        core.commands.run("blockr.graph-collapse_stack", { stack: node.data.stack, collapsed: node.data.shows === "expanded" }).catch(() => void 0);
+        core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: node.data.stack, collapsed: node.data.shows === "expanded" }).catch(() => void 0);
       },
       onPaneClick: () => {
         if (core.selection.get().length > 0) core.selection.set([]);
@@ -2938,20 +3423,20 @@ function keyAction(pressed, selection, text) {
   const mod = pressed.metaKey || pressed.ctrlKey;
   if (pressed.altKey || pressed.shiftKey) return void 0;
   const chosen = selection.length === 0 ? void 0 : { selection };
-  if (pressed.key === "Backspace" && !mod) return chosen === void 0 ? void 0 : { id: "remove_selected_role", target: chosen };
+  if (pressed.key === "Backspace" && !mod) return chosen === void 0 ? void 0 : { action: { role: "remove_selected_role" }, target: chosen };
   if (!mod) return void 0;
   switch (pressed.key.toLowerCase()) {
     case "c":
-      return text || chosen === void 0 ? void 0 : { id: COPY2, target: chosen };
+      return text || chosen === void 0 ? void 0 : { action: { id: COPY2 }, target: chosen };
     case "x":
-      return text || chosen === void 0 ? void 0 : { id: CUT, target: chosen };
+      return text || chosen === void 0 ? void 0 : { action: { id: CUT }, target: chosen };
     default:
       return void 0;
   }
 }
 
 // srcts/ui/panel.tsx
-import { Button as Button2, ToggleButton } from "@blockr/core/react";
+import { Button as Button2, ToggleButton } from "@blockr/ui";
 import { useCallback as useCallback2, useEffect as useEffect3, useLayoutEffect, useMemo as useMemo3, useRef as useRef3, useState as useState2 } from "react";
 
 // srcts/ui/panel-place.ts
@@ -3130,9 +3615,16 @@ function PanelBody({ args, target }) {
   useLayoutEffect(() => {
     const el = body.current;
     if (el === null) return;
-    const unmount = args.mount(el, target);
+    let unmount;
+    let gone = false;
+    queueMicrotask(() => {
+      if (!gone) unmount = args.mount(el, target);
+    });
     return () => {
-      queueMicrotask(unmount);
+      gone = true;
+      queueMicrotask(() => {
+        unmount?.();
+      });
     };
   }, [args, target]);
   return /* @__PURE__ */ jsx5("div", { ref: body, className: "blockr-graph-panel-body" });
@@ -3154,8 +3646,8 @@ function objectBox(el, board, target) {
   const objects = "selection" in target ? target.selection : ["input" in target ? { block: target.block } : target];
   const stacks = stackOf(board);
   const rects = objects.flatMap((object2) => {
-    const drawn = drawnOf(el, object2, stacks);
-    return drawn === null ? [] : [drawn.getBoundingClientRect()];
+    const drawn2 = drawnOf(el, object2, stacks);
+    return drawn2 === null ? [] : [drawn2.getBoundingClientRect()];
   });
   return relative(rects);
 }
@@ -3178,7 +3670,7 @@ function addedTarget(core, action, deltas) {
   return offered.length === 1 ? offered[0] : void 0;
 }
 function offers(core, target, action) {
-  return core.boardActions.on(target).some((each) => each.id === action);
+  return core.boardActions.on(target).some((each) => core.id(each.package, each.id) === action);
 }
 function holds(board, target) {
   if ("board" in target) return true;
@@ -3213,7 +3705,8 @@ function onPaste(el, paste) {
 }
 
 // srcts/ui/search.tsx
-import { SearchField, Tree, TreeItem, useBoard as useBoard2 } from "@blockr/core/react";
+import { useBoard as useBoard2 } from "@blockr/core/react";
+import { SearchField, Tree, TreeItem } from "@blockr/ui";
 import { useEffect as useEffect4, useMemo as useMemo4, useRef as useRef4, useState as useState3 } from "react";
 
 // srcts/ui/outline.ts
@@ -3273,7 +3766,7 @@ function SearchPanel({ onClose }) {
     const stack2 = "block" in object2 ? outline.stacks.find(({ blocks }) => blocks.some(({ block }) => block === object2.block)) : void 0;
     const state = graphState(before, plugin) ?? defaultState;
     if (stack2 !== void 0 && canvasOf(before, state).collapsed.has(stack2.stack)) {
-      await core.commands.run("blockr.graph-collapse_stack", { stack: stack2.stack, collapsed: false }).catch(() => void 0);
+      await core.commands.run(core.id("blockr.graph", "collapse_stack"), { stack: stack2.stack, collapsed: false }).catch(() => void 0);
     }
     const now = core.store.board();
     const centre = centreOf(canvasOf(now, graphState(now, plugin) ?? defaultState), key);
@@ -3321,7 +3814,8 @@ function SearchPanel({ onClose }) {
 }
 
 // srcts/ui/toolbar.tsx
-import { Button as Button3, Menu, MenuItem, MenuTrigger, Separator, Toolbar, Tooltip as Tooltip2, TooltipTrigger as TooltipTrigger2, useBoard as useBoard3 } from "@blockr/core/react";
+import { useBoard as useBoard3 } from "@blockr/core/react";
+import { Button as Button3, Menu, MenuItem, MenuTrigger, Separator, Toolbar, Tooltip as Tooltip2, TooltipTrigger as TooltipTrigger2 } from "@blockr/ui";
 import { useCallback as useCallback3, useRef as useRef5, useSyncExternalStore as useSyncExternalStore2 } from "react";
 
 // srcts/ui/tools.ts
@@ -3342,16 +3836,29 @@ var SELECTION_TOOLS = [
   { kind: "button", action: { role: "remove_selected_role" }, icon: BIN }
 ];
 function shownTools(tools, offered) {
-  const find = (listed) => offered.find((action) => "role" in listed ? action.role === listed.role : action.id === listed.id);
+  const find = (listed) => offered.find((action) => "role" in listed ? action.role === listed.role : action.package === "blockr.graph" && action.id === listed.id);
   return tools.flatMap((tool) => {
     if (tool.kind === "add") {
-      const actions = tool.actions.flatMap((listed) => find(listed) ?? []);
+      const actions = tool.actions.flatMap((listed) => {
+        const action2 = find(listed);
+        return action2 === void 0 ? [] : [{ listed, action: action2 }];
+      });
       return actions.length === 0 ? [] : [{ kind: "add", label: tool.label, actions }];
     }
     const action = find(tool.action);
     if (action === void 0) return [];
-    return [{ kind: "button", action, icon: action.icon === void 0 || action.icon === "" ? tool.icon ?? "" : action.icon }];
+    return [
+      {
+        kind: "button",
+        listed: tool.action,
+        action,
+        icon: action.icon === void 0 || action.icon === "" ? tool.icon ?? "" : action.icon
+      }
+    ];
   });
+}
+function listedKey(listed) {
+  return "role" in listed ? `role:${listed.role}` : `id:${listed.id}`;
 }
 
 // srcts/ui/toolbar.tsx
@@ -3404,13 +3911,13 @@ function Control({ label, onPress, pressed, children }) {
   ] });
 }
 function keyOf(tool) {
-  return tool.kind === "add" ? "add" : tool.action.id;
+  return tool.kind === "add" ? "add" : listedKey(tool.listed);
 }
 function ToolView({ tool, target }) {
   return tool.kind === "add" ? /* @__PURE__ */ jsx7(AddButton, { label: tool.label, actions: tool.actions, target }) : /* @__PURE__ */ jsx7(ActionButton, { action: tool.action, icon: tool.icon, target });
 }
 function ActionButton({ action, icon, target }) {
-  const { actions } = useGraph();
+  const { core, actions } = useGraph();
   return /* @__PURE__ */ jsxs6(TooltipTrigger2, { delay: DELAY2, children: [
     /* @__PURE__ */ jsx7(
       Button3,
@@ -3419,7 +3926,7 @@ function ActionButton({ action, icon, target }) {
         className: "blockr-graph-control",
         "aria-label": action.label,
         onPress: (event) => {
-          if (event.target instanceof HTMLElement) void actions.trigger(action.id, target, { button: event.target });
+          if (event.target instanceof HTMLElement) void actions.trigger(core.id(action.package, action.id), target, { button: event.target });
         },
         children: /* @__PURE__ */ jsx7("span", { className: "blockr-graph-action-icon", "aria-hidden": "true", dangerouslySetInnerHTML: { __html: icon } })
       }
@@ -3427,8 +3934,12 @@ function ActionButton({ action, icon, target }) {
     /* @__PURE__ */ jsx7(Tooltip2, { placement: "right", children: action.label })
   ] });
 }
-function AddButton({ label, actions, target }) {
-  const { actions: graph } = useGraph();
+function AddButton({
+  label,
+  actions,
+  target
+}) {
+  const { core, actions: graph } = useGraph();
   const button = useRef5(null);
   return /* @__PURE__ */ jsxs6(MenuTrigger, { placement: "right top", children: [
     /* @__PURE__ */ jsxs6(TooltipTrigger2, { delay: DELAY2, children: [
@@ -3441,11 +3952,11 @@ function AddButton({ label, actions, target }) {
         "aria-label": label,
         className: "blockr-graph-add-menu",
         onAction: (key) => {
-          const picked = actions.find((action) => action.id === key);
+          const picked = actions.find(({ listed }) => listedKey(listed) === key)?.action;
           const el = button.current;
-          if (picked !== void 0 && el !== null) void graph.trigger(picked.id, target, { button: el });
+          if (picked !== void 0 && el !== null) void graph.trigger(core.id(picked.package, picked.id), target, { button: el });
         },
-        children: actions.map((action) => /* @__PURE__ */ jsx7(MenuItem, { id: action.id, children: action.label }, action.id))
+        children: actions.map(({ listed, action }) => /* @__PURE__ */ jsx7(MenuItem, { id: listedKey(listed), children: action.label }, listedKey(listed)))
       }
     )
   ] });
@@ -3520,10 +4031,10 @@ function GraphFrame({ core, plugin }) {
     if (el === null) return;
     return onPaste(el, (text) => {
       notePasted(text);
-      void actions.trigger(PASTE, { board: true }, { key: true });
+      void actions.trigger(core.id("blockr.graph", PASTE), { board: true }, { key: true });
       notePasted(void 0);
     });
-  }, [actions]);
+  }, [actions, core]);
   const graph = useMemo5(
     () => ({
       core,
@@ -3600,10 +4111,11 @@ function GraphFrame({ core, plugin }) {
           return;
         }
         const text = event.currentTarget.ownerDocument.getSelection()?.toString() ?? "";
-        const action = keyAction(event, core.selection.get(), text !== "");
-        if (action === void 0) return;
+        const pressed = keyAction(event, core.selection.get(), text !== "");
+        if (pressed === void 0) return;
         event.preventDefault();
-        void actions.trigger(action.id, action.target, { key: true });
+        const { action, target } = pressed;
+        void actions.trigger("role" in action ? action.role : core.id("blockr.graph", action.id), target, { key: true });
       },
       children: [
         /* @__PURE__ */ jsxs7("div", { ref: stage, className: "blockr-graph-stage", children: [
@@ -3647,9 +4159,7 @@ var ui = {
 // srcts/modules/graph/index.ts
 var api = 1;
 var graph_default = {
-  state: { schema: graph_schema_default, default: defaultState },
-  update,
-  afterStep,
+  state: { schema: graph_schema_default, default: defaultState, update, afterStep },
   start,
   commands: graphCommands,
   boardActions: graphBoardActions,

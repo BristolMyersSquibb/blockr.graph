@@ -38,19 +38,53 @@ const NAME_MAX = 160;
 // The height of a block's node with its name.
 export const BLOCK_HEIGHT = MARK + NAME_OFFSET + NAME_HEIGHT;
 
-// The room between a stack's box and its blocks: 20 px, dagre's default
-// edgesep.
+// The room that a stack's shape keeps around each of its blocks, and that
+// its box keeps around them all: 20 px, dagre's default edgesep.
 // Laying the board out, dagre bounds a cluster with border nodes, and puts
 // half of edgesep and half a gap between a border node and a node beside
 // it, and edgesep between two border nodes.
-// So a stack's box lies within its cluster, and keeps one gap from the
-// nodes and the boxes beside it, as two nodes do.
+// So a stack's box, and its shape within it, lies within its cluster, and
+// keeps one gap from the nodes and the boxes beside it, as two nodes do.
 export const STACK_PADDING = 20;
 
 // The box of a collapsed stack and of a stack that holds no block, which
 // holds the stack's name and the number of its blocks.
 export const STACK_WIDTH = 170;
 export const STACK_HEIGHT = 44;
+
+// The head of an expanded stack: a row that holds the stack's name and,
+// right after it, a chevron. The whole row is the button that collapses the
+// stack (../ui/nodes.tsx). While the pointer is over the row, the DAG draws
+// it as a pill.
+// - The row is as tall as the chevron's box, 20 px, which is as wide.
+// - The name is a line of semi-bold 12 px text, 8 px after the row's start
+//   and 2 px before the chevron's box. Its width comes from its length, at
+//   7 px for a character, and it is capped at 160 px. The DAG draws a longer
+//   name cut at that width.
+// - The stack covers the row with 10 px around it.
+// - The row sits on the top edge of a box of the stack's: under the stack
+//   style box, the box around its blocks with STACK_PADDING, and under
+//   bubble and hull, that padding around its topmost block (./canvas.ts).
+//   So the
+//   padding lies between the row and the topmost block, and a link that
+//   comes into that block from above shows its arrow there, 8 px long, with
+//   8 px of the link above it. Under box, the row ends 10 px within that
+//   box's right edge, and under bubble and hull, it starts 10 px within its
+//   left edge, so that what the stack covers around the row ends or starts
+//   where the box does.
+export const HEAD_HEIGHT = 20;
+const HEAD_START = 8;
+const HEAD_GAP = 2;
+const HEAD_CHEVRON = 20;
+const HEAD_CHARACTER = 7;
+const HEAD_NAME_MAX = 160;
+export const HEAD_MARGIN = 10;
+export const HEAD_INDENT = HEAD_MARGIN;
+
+// The width of a stack's head with the stack's name.
+export function headWidth(name: string): number {
+  return HEAD_START + Math.min(HEAD_NAME_MAX, Math.round(name.length * HEAD_CHARACTER)) + HEAD_GAP + HEAD_CHEVRON;
+}
 
 // The gap between two nodes and between two ranks, for each spacing, as
 // today's presets have them.

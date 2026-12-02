@@ -20,17 +20,27 @@ test("loads dagre once", async () => {
 });
 
 describe.each(["compact", "normal", "loose"] as const)("a layout with the spacing %s", (spacing) => {
-  test.each(["TB", "LR"] as const)("keeps each stack's box one gap from other nodes and boxes, laid out %s", (direction) => {
+  test.each([
+    { direction: "TB", style: "bubble" },
+    { direction: "TB", style: "box" },
+    { direction: "TB", style: "hull" },
+    { direction: "LR", style: "bubble" },
+    { direction: "LR", style: "hull" },
+    { direction: "LR", style: "box" },
+  ] as const)("keeps each stack's box one gap from other nodes and boxes, laid out $direction under the stack style $style", ({ direction, style }) => {
     const settings = { direction, spacing };
     const gap = gapOf(spacing);
     const plain = layeredBoard({ ...SHAPES.square, seed: 11 });
     const first = layOut(dagre, canvasOf(plain, stateOf(plain)), settings);
-    const board = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+    const stacked = withStacks(plain, stackSpecs(Object.keys(plain.blocks).length), first.positions);
+    const board = withState(stacked, { layout: { ...stateOf(stacked).layout, stack_style: style } });
     const canvas = canvasOf(board, stateOf(board));
     const laid = changed(canvas, layOut(dagre, canvas, settings));
 
     expect(Object.keys(laid.positions).sort()).toEqual(Object.keys(board.blocks).sort());
-    expect(intruders(laid, gap)).toEqual([]);
+    // Making room around the heads of the stacks puts a node at the gap from
+    // a head, to within the least move that counts.
+    expect(intruders(laid, gap - 0.5)).toEqual([]);
     const boxes = Object.keys(board.stacks).flatMap((stack) => expandedBox(laid, stack) ?? []);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(overlaps(a, b, gap)).toBe(false);
     const nodes = canvasNodes(laid);
@@ -92,7 +102,7 @@ describe("laying the board out", () => {
   });
 
   test("gives the same positions whatever positions the blocks had", () => {
-    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20 };
+    const layout: Layout = { direction: "TB", spacing: "normal", placement: "repulsion", snap: false, snap_size: 20, stack_style: "bubble" };
     const board = layeredBoard({ ...SHAPES.small, seed: 5 });
     const laid = layOut(dagre, canvasOf(board, stateOf(board)), layout);
     const moved = withState(board, { positions: laid.positions });

@@ -1,20 +1,19 @@
 // Collapsing and expanding stacks on the spike's layered boards, laid out
 // both ways, against the criteria that the spike fixed before it ran
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3, notes):
-// no new pair within the gap and no block in another stack's box, no two
-// nodes within two gaps swapping sides, and every block back where it was
-// once every stack is expanded again, in whatever order they collapse and
-// expand.
+// no new pair within the gap and no block in the padding around a block of
+// another stack, no two nodes within two gaps swapping sides, the blocks of
+// each stack moving by one distance, and every block back where it was once
+// every stack is expanded again, in whatever order they collapse and expand.
 
-import type { Board, StackId } from "@blockr/core";
+import type { Board } from "@blockr/core";
 import { beforeAll, describe, expect, test } from "vitest";
 import { canvasOf, gapOf } from "../geometry/index.ts";
 import { layOut, loadDagre } from "../layout/index.ts";
 import type { Dagre } from "../layout/index.ts";
-import type { GraphState, Layout, StackEntry } from "../state/index.ts";
-import { furthest, intruders, layeredBoard, lcg, newlyClose, SHAPES, stackSpecs, stateOf, swapped, withStacks, withState } from "../testing/index.ts";
+import type { Layout } from "../state/index.ts";
+import { boardOf, folded, furthest, intruders, layeredBoard, lcg, newlyClose, reshaped, SHAPES, stackSpecs, stateOf, swapped, withStacks, withState } from "../testing/index.ts";
 import { collapse, collapses, expand } from "./index.ts";
-import type { Folded } from "./index.ts";
 
 let dagre: Dagre;
 beforeAll(async () => {
@@ -30,25 +29,18 @@ function laidOut(shape: keyof typeof SHAPES, layout: Layout): Board {
   return withState(stacked, { positions: laid.positions, layout });
 }
 
-// The state after the fold.
-function folded(state: GraphState, { changes, entries }: Folded): GraphState {
-  const stacks: Record<StackId, StackEntry> = { ...state.stacks, ...changes.points };
-  for (const [id, entry] of Object.entries(entries)) {
-    if (entry === null) Reflect.deleteProperty(stacks, id);
-    else stacks[id] = entry;
-  }
-  return { ...state, positions: { ...state.positions, ...changes.positions }, stacks };
-}
+const layouts: Layout[] = (["TB", "LR"] as const).flatMap((direction) =>
+  (["bubble", "hull", "box"] as const).map((stack_style) => ({
+    direction,
+    spacing: "normal",
+    placement: "repulsion",
+    snap: false,
+    snap_size: 20,
+    stack_style,
+  })),
+);
 
-const layouts: Layout[] = (["TB", "LR"] as const).map((direction) => ({
-  direction,
-  spacing: "normal",
-  placement: "repulsion",
-  snap: false,
-  snap_size: 20,
-}));
-
-describe.each(layouts)("collapsing and expanding stacks laid out $direction", (layout) => {
+describe.each(layouts)("collapsing and expanding stacks laid out $direction, drawn as a $stack_style", (layout) => {
   const gap = gapOf(layout.spacing);
 
   test.each(["small", "square", "wide", "deep"] as const)("on a %s board, each stack in turn", (shape) => {
@@ -60,8 +52,10 @@ describe.each(layouts)("collapsing and expanding stacks laid out $direction", (l
       expect(newlyClose(before, after, gap), `collapsing ${stack}`).toEqual([]);
       expect(intruders(after), `collapsing ${stack}`).toEqual([]);
       expect(swapped(before, after, gap), `collapsing ${stack}`).toEqual([]);
+      expect(reshaped(before, after), `collapsing ${stack}`).toEqual([]);
 
       const open = folded(closed, expand(board, closed, stack));
+      expect(reshaped(after, canvasOf(board, open)), `expanding ${stack}`).toEqual([]);
       expect(furthest(start.positions, open.positions, Object.keys(board.blocks)), `expanding ${stack}`).toBeLessThan(1);
       expect(open.stacks).toEqual(start.stacks);
     }
@@ -96,4 +90,36 @@ describe.each(layouts)("collapsing and expanding stacks laid out $direction", (l
       expect(furthest(start.positions, state.positions, Object.keys(board.blocks)), `run ${String(run)}`).toBeLessThan(1);
     }
   });
+});
+
+// Two stacks, s and t, where s is collapsed and block c of t sits at the
+// height given, in the box of s once it expands.
+const crossing = (c: number) =>
+  boardOf({
+    blocks: { a: "A", b: "B", c: "C", d: "D" },
+    stacks: { s: ["a", "b"], t: ["c", "d"] },
+    state: {
+      positions: { a: { x: 0, y: 0 }, b: { x: 300, y: 200 }, c: { x: 20, y: c }, d: { x: 150, y: 220 } },
+      stacks: { s: { collapsed: 1, moved: { positions: {}, stacks: {} } } },
+    },
+  });
+
+test("moves another stack whose block lies in the padding around a block of a stack that expands out of it, as one", () => {
+  // Block c lies 14 px into the padding below block a, and the head of the
+  // stack t above c lies in that padding too. So t leaves a downwards: to
+  // the right, block d of t would run into block b, which stays where it is.
+  const board = crossing(60);
+  const open = withState(board, folded(stateOf(board), expand(board, stateOf(board), "s")));
+  const canvas = canvasOf(open, stateOf(open));
+  expect(intruders(canvas, gapOf("normal") - 0.5)).toEqual([]);
+  expect(reshaped(canvasOf(board, stateOf(board)), canvas)).toEqual([]);
+  expect([stateOf(open).positions.a, stateOf(open).positions.b]).toEqual([stateOf(board).positions.a, stateOf(board).positions.b]);
+});
+
+test("leaves another stack that lies in the box of a stack that expands, but in the padding around none of its blocks, where it is", () => {
+  // The head of the stack t, above block c, sits 8 px below the padding
+  // around block a.
+  const board = crossing(130);
+  const open = withState(board, folded(stateOf(board), expand(board, stateOf(board), "s")));
+  expect(stateOf(open).positions).toEqual(stateOf(board).positions);
 });

@@ -1,21 +1,24 @@
 // The nodes and the edges that the DAG gives React Flow, from the board and
 // the DAG's state (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#nodes).
 
-import type { BlockRegistry, Board, RegistryEntry } from "@blockr/core";
+import type { BlockRegistry, Board, RegistryEntry, RegistryId } from "@blockr/core";
+import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { Position } from "../flow/index.ts";
-import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { BLOCK_HEIGHT, blockWidth, canvasOf, changed, expandedBox, headWidth, MARK, STACK_HEIGHT, STACK_WIDTH } from "../geometry/index.ts";
+import { shapePath, stackShape } from "../shape/index.ts";
 import { defaultState, GRAPH } from "../state/index.ts";
 import type { GraphState, Layout } from "../state/index.ts";
-import { boardOf, withState } from "../testing/index.ts";
+import { boardOf, stateOf, withState } from "../testing/index.ts";
 import { elementsOf, HANDLE, NEXT, sideTowards } from "./elements.ts";
 import type { BlockNode, Drawing, GraphNode, HandleSpec, StackNode } from "./elements.ts";
 
-// A registry entry of a class with the inputs given.
-function entry(id: string, inputs: readonly string[], category = "transform"): RegistryEntry {
+// A registry entry of a class of blockr.core with the inputs given.
+function entry(cls: string, inputs: readonly string[], category = "transform"): RegistryEntry {
   return {
-    id,
-    name: id,
+    package: "blockr.core",
+    id: cls,
+    name: cls,
     description: "",
     keywords: [],
     category,
@@ -24,21 +27,28 @@ function entry(id: string, inputs: readonly string[], category = "transform"): R
     module: "",
     version: 1,
     schema: {},
-    block_name: id,
+    block_name: cls,
     state: {},
     requests: {},
   };
 }
 
-const REGISTRY: BlockRegistry = {
-  "blockr.core-head_block": entry("blockr.core-head_block", ["data"]),
-  "blockr.core-merge_block": entry("blockr.core-merge_block", ["x", "y"]),
-  "blockr.core-rbind_block": entry("blockr.core-rbind_block", ["..."]),
-  "blockr.core-dataset_block": entry("blockr.core-dataset_block", [], "input"),
-};
+// The registry ids of the classes of core's that the tests draw.
+const HEAD = id("blockr.core", "head_block");
+const MERGE = id("blockr.core", "merge_block");
+const RBIND = id("blockr.core", "rbind_block");
+const DATASET = id("blockr.core", "dataset_block");
+
+// The block registry by registry id, as core.blockRegistry() gives it.
+const REGISTRY: BlockRegistry = new Map([
+  [HEAD, entry("head_block", ["data"])],
+  [MERGE, entry("merge_block", ["x", "y"])],
+  [RBIND, entry("rbind_block", ["..."])],
+  [DATASET, entry("dataset_block", [], "input")],
+]);
 
 function drawn(board: Board, more: Partial<Drawing> = {}) {
-  const state = board.plugins[GRAPH] as GraphState;
+  const state = stateOf(board);
   return elementsOf({
     canvas: canvasOf(board, state),
     registry: REGISTRY,
@@ -82,7 +92,7 @@ function middle(spec: HandleSpec): { x: number; y: number } {
 
 // A board whose blocks have classes and names, with links that feed inputs.
 function classed(
-  blocks: Readonly<Record<string, string>>,
+  blocks: Readonly<Record<string, RegistryId>>,
   links: Readonly<Record<string, { from: string; to: string; input: string }>>,
   positions: GraphState["positions"],
   layout: Partial<Layout> = {},
@@ -94,7 +104,7 @@ function classed(
     links,
     stacks: {},
     options: {},
-    plugins: { [GRAPH]: { ...defaultState, positions, layout: { ...defaultState.layout, ...layout } } },
+    plugins: { [GRAPH.package]: { [GRAPH.id]: { ...defaultState, positions, layout: { ...defaultState.layout, ...layout } } } },
   };
 }
 
@@ -123,7 +133,7 @@ describe("a block's node", () => {
       state: { positions: { a: { x: 0, y: 0 }, b: { x: 0, y: 150 } } },
     });
     const { nodes } = drawn(board);
-    const box = expandedBox(canvasOf(board, board.plugins[GRAPH] as GraphState), "s1");
+    const box = expandedBox(canvasOf(board, stateOf(board)), "s1");
     if (box === undefined) throw new Error("No box");
     const s1 = stackNode(nodes, "s1");
     const [w, h] = [Math.ceil(box.w), Math.ceil(box.h)];
@@ -146,7 +156,7 @@ describe("a block's node", () => {
 });
 
 describe("a handle", () => {
-  const below = (x: number, y: number) => classed({ a: "blockr.core-dataset_block", b: "blockr.core-head_block" }, { ab: { from: "a", to: "b", input: "data" } }, { a: { x: 0, y: 0 }, b: { x, y } });
+  const below = (x: number, y: number) => classed({ a: DATASET, b: HEAD }, { ab: { from: "a", to: "b", input: "data" } }, { a: { x: 0, y: 0 }, b: { x, y } });
 
   test("sits on the side of the mark that faces the block at the other end of its link", () => {
     const { nodes, edges } = drawn(below(0, 150));
@@ -168,7 +178,7 @@ describe("a handle", () => {
 
   test("that no link uses sits on the side that the layout's direction gives", () => {
     const lone = (direction: Layout["direction"]) =>
-      blockNode(drawn(classed({ a: "blockr.core-head_block" }, {}, { a: { x: 0, y: 0 } }, { direction })).nodes, "a").data.handles;
+      blockNode(drawn(classed({ a: HEAD }, {}, { a: { x: 0, y: 0 } }, { direction })).nodes, "a").data.handles;
     expect(lone("TB").map((each) => [each.id, each.side])).toEqual([
       ["in:data", "top"],
       ["out-bottom", "bottom"],
@@ -181,7 +191,7 @@ describe("a handle", () => {
 
   test("of a result shows on each side that one of its links uses", () => {
     const board = classed(
-      { a: "blockr.core-dataset_block", b: "blockr.core-head_block", c: "blockr.core-head_block" },
+      { a: DATASET, b: HEAD, c: HEAD },
       { ab: { from: "a", to: "b", input: "data" }, ac: { from: "a", to: "c", input: "data" } },
       { a: { x: 0, y: 0 }, b: { x: 0, y: 150 }, c: { x: 250, y: 0 } },
     );
@@ -198,7 +208,7 @@ describe("a handle", () => {
     const b = blockNode(nodes, "b");
     expect(middle(handle(b, "in:data#ab"))).toEqual({ x: (b.width ?? 0) / 2, y: 0 });
     expect(middle(handle(b, "out-bottom"))).toEqual({ x: (b.width ?? 0) / 2, y: BLOCK_HEIGHT });
-    const lr = blockNode(drawn(classed({ a: "blockr.core-head_block" }, {}, { a: { x: 0, y: 0 } }, { direction: "LR" })).nodes, "a");
+    const lr = blockNode(drawn(classed({ a: HEAD }, {}, { a: { x: 0, y: 0 } }, { direction: "LR" })).nodes, "a");
     const lrLeft = ((lr.width ?? 0) - MARK) / 2;
     expect(middle(handle(lr, "in:data"))).toEqual({ x: lrLeft, y: MARK / 2 });
     expect(middle(handle(lr, "out-right"))).toEqual({ x: lrLeft + MARK, y: MARK / 2 });
@@ -214,7 +224,7 @@ describe("a handle", () => {
 
   test("names its input, with the block that the link that feeds it comes from", () => {
     const board = classed(
-      { a: "blockr.core-dataset_block", b: "blockr.core-dataset_block", c: "blockr.core-merge_block" },
+      { a: DATASET, b: DATASET, c: MERGE },
       { ac: { from: "a", to: "c", input: "x" } },
       { a: { x: -100, y: 0 }, b: { x: 100, y: 0 }, c: { x: 0, y: 150 } },
     );
@@ -227,7 +237,7 @@ describe("a handle", () => {
 
   test("on one side spreads along it, at least 12 px apart, in the order of the class's inputs", () => {
     const board = classed(
-      { a: "blockr.core-dataset_block", b: "blockr.core-dataset_block", c: "blockr.core-merge_block" },
+      { a: DATASET, b: DATASET, c: MERGE },
       { ac: { from: "a", to: "c", input: "x" }, bc: { from: "b", to: "c", input: "y" } },
       { a: { x: -100, y: 0 }, b: { x: 100, y: 0 }, c: { x: 0, y: 150 } },
     );
@@ -242,11 +252,11 @@ describe("a handle", () => {
   // A variadic block t, with links from blocks above it, or to its right,
   // and its result feeding a block to its right.
   const variadic = (links: number, from: "above" | "right") => {
-    const blocks: Record<string, string> = { t: "blockr.core-rbind_block", z: "blockr.core-head_block" };
+    const blocks: Record<string, RegistryId> = { t: RBIND, z: HEAD };
     const all: Record<string, { from: string; to: string; input: string }> = { tz: { from: "t", to: "z", input: "data" } };
     const positions: Record<string, { x: number; y: number }> = { t: { x: 0, y: 0 }, z: { x: 300, y: 20 } };
     for (let i = 0; i < links; i += 1) {
-      blocks[`s${String(i)}`] = "blockr.core-dataset_block";
+      blocks[`s${String(i)}`] = DATASET;
       positions[`s${String(i)}`] = from === "above" ? { x: -200 + 40 * i, y: -200 } : { x: 250, y: -40 + 10 * i };
       all[`l${String(i)}`] = { from: `s${String(i)}`, to: "t", input: "" };
     }
@@ -325,7 +335,7 @@ describe("a handle", () => {
   });
 
   test("on a side alone sits in the middle of the side", () => {
-    const board = classed({ a: "blockr.core-dataset_block", b: "blockr.core-head_block" }, { ab: { from: "a", to: "b", input: "data" } }, {
+    const board = classed({ a: DATASET, b: HEAD }, { ab: { from: "a", to: "b", input: "data" } }, {
       a: { x: 200, y: 0 },
       b: { x: 0, y: 0 },
     });
@@ -335,7 +345,7 @@ describe("a handle", () => {
 
   test("of a variadic block is one for each link into it, in their order, and a placeholder for its next place", () => {
     const board = classed(
-      { a: "blockr.core-dataset_block", b: "blockr.core-dataset_block", e: "blockr.core-rbind_block" },
+      { a: DATASET, b: DATASET, e: RBIND },
       { be: { from: "b", to: "e", input: "b2" }, ae: { from: "a", to: "e", input: "" } },
       { a: { x: -50, y: 0 }, b: { x: 50, y: 0 }, e: { x: 0, y: 150 } },
     );
@@ -358,7 +368,7 @@ describe("a handle", () => {
   });
 
   test("of an input that a link feeds is there where the block registry lacks the class", () => {
-    const board = classed({ a: "blockr.core-dataset_block", b: "blockr.test-gone_block" }, { ab: { from: "a", to: "b", input: "data" } }, {
+    const board = classed({ a: DATASET, b: id("blockr.test", "gone_block") }, { ab: { from: "a", to: "b", input: "data" } }, {
       a: { x: 0, y: 0 },
       b: { x: 0, y: 150 },
     });
@@ -394,7 +404,7 @@ describe("a stack", () => {
   test("that the DAG shows collapsed is a box of its own size, centred where its expanded box is, and its blocks hide", () => {
     const expanded = stacked({});
     const collapsed = withState(expanded, { stacks: { s1: { collapsed: 1, moved: { positions: {}, stacks: {} } } } });
-    const box = expandedBox(canvasOf(expanded, expanded.plugins[GRAPH] as GraphState), "s1");
+    const box = expandedBox(canvasOf(expanded, stateOf(expanded)), "s1");
     const { nodes } = drawn(collapsed);
     const s1 = stackNode(nodes, "s1");
     expect(s1.position).toEqual({ x: box?.x, y: box?.y });
@@ -426,9 +436,85 @@ describe("a stack", () => {
     expect(s2.data).toMatchObject({ shows: "empty", count: 0, name: "Empty", color: "#66c2a5", handles: [] });
   });
 
+  test("that the DAG shows expanded draws its shape in its box, which alone takes the pointer, with its head above its topmost block", () => {
+    const board = stacked({});
+    const canvas = canvasOf(board, stateOf(board));
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    const box = expandedBox(canvas, "s1");
+    const shape = stackShape(canvas, "s1");
+    if (box === undefined || shape === undefined) throw new Error("No shape");
+    expect(s1.data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+    expect(s1.data.shape).toMatch(/^M.+Z$/);
+    // Block a, at the origin, is the topmost: the padding around it starts
+    // 36 px left of a's middle and 46 px above it. The head starts 10 px
+    // within that padding, sits on its top edge, 20 px tall, and is as wide
+    // as the name and the chevron take.
+    expect(s1.data.head).toEqual({ x: -26, y: -66, width: headWidth("s1"), end: "left" });
+    expect(s1.data.style).toBe("bubble");
+    expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("that the DAG shows expanded under the stack style box draws no shape, and takes the pointer on all its box, with its head at its top right corner", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "box" } });
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    // The box around blocks a and b ends 36 px right of their middles, and
+    // the head ends 10 px within it.
+    const width = headWidth("s1");
+    expect(s1.data).toMatchObject({ shows: "expanded", shape: "", head: { x: 26 - width, y: -66, width, end: "right" }, style: "box" });
+    expect(s1.style).toBeUndefined();
+  });
+
+  test("that the DAG shows expanded under the stack style hull draws its hull in its box, which alone takes the pointer, with its head above its topmost block", () => {
+    const board = stacked({ layout: { ...defaultState.layout, stack_style: "hull" } });
+    const canvas = canvasOf(board, stateOf(board));
+    const s1 = stackNode(drawn(board).nodes, "s1");
+    const box = expandedBox(canvas, "s1");
+    const hull = stackShape(canvas, "s1");
+    if (box === undefined || hull === undefined) throw new Error("No hull");
+    expect(s1.data.shape).toBe(shapePath(hull, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+    expect(s1.data).toMatchObject({ shows: "expanded", style: "hull", head: { x: -26, y: -66, width: headWidth("s1"), end: "left" } });
+    expect(s1.style).toEqual({ pointerEvents: "none" });
+  });
+
+  test("puts its head above its topmost block under the stack style bubble, and at the top right corner of its box under box", () => {
+    const spec = {
+      blocks: { p: "P", q: "Q" },
+      stacks: { s: ["q", "p"] },
+      state: { positions: { p: { x: 200, y: 0 }, q: { x: 0, y: 200 } } },
+    };
+    // The padding around block p starts 200 - 16 - 20 = 164 px right of the
+    // middle of q, and the head starts 10 px within it. The head sits on the
+    // top edge of that padding, 46 px above p's middle, 20 px tall.
+    expect(stackNode(drawn(boardOf(spec)).nodes, "s").data.head).toEqual({ x: 174, y: -66, width: headWidth("s"), end: "left" });
+    // Under box, the head ends 10 px within the box, which the padding around
+    // p ends 236 px right of q's middle, on the same line.
+    const boxed = boardOf({ ...spec, state: { ...spec.state, layout: { ...defaultState.layout, stack_style: "box" } } });
+    expect(stackNode(drawn(boxed).nodes, "s").data.head).toEqual({ x: 226 - headWidth("s"), y: -66, width: headWidth("s"), end: "right" });
+  });
+
+
+  test("that is collapsed, or holds no block, draws no shape, and takes the pointer on all its box", () => {
+    const collapsed = withState(stacked({}), { stacks: { s1: { collapsed: 1, moved: { positions: {}, stacks: {} } } } });
+    const s1 = stackNode(drawn(collapsed).nodes, "s1");
+    expect(s1.data.shape).toBe("");
+    expect(s1.style).toBeUndefined();
+  });
+
+  test("draws its shape clear of the nodes around it, but for those that a drag moves", () => {
+    const board = stacked({});
+    const state = stateOf(board);
+    const canvas = canvasOf(board, state);
+    const dragging = { positions: { d: { x: 300, y: 150 } }, points: {} };
+    const { nodes } = elementsOf({ canvas, registry: REGISTRY, layout: state.layout, selected: new Set(), hovered: null, locked: false, spread: null, dragging });
+    const box = expandedBox(canvas, "s1");
+    const shape = stackShape(canvas, "s1", dragging);
+    if (box === undefined || shape === undefined) throw new Error("No shape");
+    expect(stackNode(nodes, "s1").data.shape).toBe(shapePath(shape, { x: box.x - box.w / 2, y: box.y - box.h / 2 }));
+  });
+
   test("draws its box around the moves that the DAG keeps while the user drags", () => {
     const board = stacked({});
-    const state = board.plugins[GRAPH] as GraphState;
+    const state = stateOf(board);
     const moved = changed(canvasOf(board, state), { positions: { b: { x: -200, y: 150 } }, points: {} });
     const { nodes } = elementsOf({ canvas: moved, registry: REGISTRY, layout: state.layout, selected: new Set(), hovered: null, locked: false, spread: null });
     const box = expandedBox(moved, "s1");

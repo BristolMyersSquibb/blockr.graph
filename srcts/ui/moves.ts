@@ -1,6 +1,6 @@
 // What dragging nodes and pressing the arrow keys move, which the DAG keeps in
 // its component until the drag ends or the user pauses, and then runs as one
-// blockr.graph-change_position
+// change_position of blockr.graph
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#gestures).
 // Each node is named by its id in React Flow (./ids.ts), and each point is a
 // centre on the canvas, as the DAG's state keeps a position.
@@ -10,15 +10,22 @@
 // - A stack with blocks, expanded or collapsed, moves its blocks by the
 //   distance that its box moves.
 // - While snapping is on, each position that a move gives rounds to the snap
-//   size, so that the drag ends where blockr.graph-change_position keeps each
-//   node.
+//   size, so that the drag ends where change_position of blockr.graph keeps
+//   each node.
 // - A drag moves every node by the move of the node under the pointer, since
 //   React Flow moves the node under the pointer by its drag threshold, 5 px,
 //   more than the others where one of them is in a stack.
+// - A move changes no stack.
+//   A block that the user drops on the shape or the box of another stack
+//   stays out of that stack, and a block that the user drags out of its
+//   stack's shape or box stays in the stack, whose shape or box grows to hold
+//   it.
+//   A block changes its stack through a board action alone, such as Add to
+//   stack.
 
-import type { BlockId, Board, CommandCall, Json, StackId } from "@blockr/core";
+import type { CommandCall, CoreApi, Json } from "@blockr/core";
 import { boxOfBlock, merged, nodeChanges, shifted, shownBox, snapPoint, stackOf } from "../geometry/index.ts";
-import type { Box, Canvas, CanvasNode, Changes } from "../geometry/index.ts";
+import type { Canvas, CanvasNode, Changes } from "../geometry/index.ts";
 import type { Layout, Point } from "../state/index.ts";
 import { objectOf } from "./ids.ts";
 
@@ -90,52 +97,15 @@ export function keyMoves(canvas: Canvas, moved: ReadonlyMap<string, Point>, layo
   return changes;
 }
 
-// The stack that each block of the drag joins: where a block that the user
-// dragged, rather than its stack, ends inside the box of a stack that it is
-// not in, it joins that stack, the smallest such box where several hold it.
-// The boxes are those of the canvas as the drag started.
-export function joins(start: Canvas, moves: Changes, nodes: Iterable<string>): Map<BlockId, StackId> {
-  const held = stackOf(start.board);
-  const boxes: [StackId, Box][] = [];
-  for (const stack of Object.keys(start.board.stacks)) {
-    const box = shownBox(start, stack);
-    if (box !== undefined) boxes.push([stack, box]);
-  }
-  const joined = new Map<BlockId, StackId>();
-  for (const node of nodes) {
-    const object = objectOf(node);
-    if (object === undefined || !("block" in object)) continue;
-    const point = moves.positions[object.block];
-    if (point === undefined) continue;
-    const own = held.get(object.block);
-    const holding = boxes
-      .filter(([stack, box]) => stack !== own && contains(box, point))
-      .sort(([, a], [, b]) => a.w * a.h - b.w * b.h);
-    const [first] = holding;
-    if (first !== undefined) joined.set(object.block, first[0]);
-  }
-  return joined;
-}
-
-function contains(box: Box, point: Point): boolean {
-  return Math.abs(point.x - box.x) <= box.w / 2 && Math.abs(point.y - box.y) <= box.h / 2;
-}
-
-// The batch that ends a drag or a run of presses: core's change_stack for each
-// stack that blocks join, and the DAG's change_position with every block and
-// every stack without blocks that moved, as one step. It is empty where
-// nothing moved.
-export function movesBatch(canvas: Canvas, moves: Changes, joined: ReadonlyMap<BlockId, StackId> = new Map()): CommandCall[] {
+// The batch that ends a drag or a run of presses: the DAG's change_position
+// with every block and every stack without blocks that moved, as one step.
+// It is empty where nothing moved.
+// It names the command by the Id that the caller's core.id() gives.
+export function movesBatch(canvas: Canvas, moves: Changes, core: Pick<CoreApi, "id">): CommandCall[] {
   const positions = movedOnly(canvas.positions, moves.positions);
   const stacks = movedOnly(canvas.points, moves.points);
-  const batch: CommandCall[] = [];
-  for (const [stack, blocks] of joiningBlocks(canvas.board, joined)) {
-    batch.push({ id: "blockr.core-change_stack", args: { id: stack, blocks } });
-  }
-  if (Object.keys(positions).length > 0 || Object.keys(stacks).length > 0) {
-    batch.push({ id: "blockr.graph-change_position", args: { positions, stacks } });
-  }
-  return batch;
+  if (Object.keys(positions).length === 0 && Object.keys(stacks).length === 0) return [];
+  return [{ id: core.id("blockr.graph", "change_position"), args: { positions, stacks } }];
 }
 
 // The points of `moved` that differ from those of `from`, as JSON.
@@ -146,16 +116,4 @@ function movedOnly(from: Readonly<Record<string, Point>>, moved: Readonly<Record
     if (was?.x !== point.x || was.y !== point.y) out[id] = { x: point.x, y: point.y };
   }
   return out;
-}
-
-// The blocks of each stack that blocks join, as change_stack takes them: the
-// stack's blocks, then those that join it, in the order of the board.
-function joiningBlocks(board: Board, joined: ReadonlyMap<BlockId, StackId>): Map<StackId, BlockId[]> {
-  const stacks = new Map<StackId, BlockId[]>();
-  for (const block of Object.keys(board.blocks)) {
-    const stack = joined.get(block);
-    if (stack === undefined) continue;
-    stacks.set(stack, [...(stacks.get(stack) ?? board.stacks[stack]?.blocks ?? []), block]);
-  }
-  return stacks;
 }
