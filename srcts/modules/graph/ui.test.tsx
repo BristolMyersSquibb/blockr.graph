@@ -253,7 +253,7 @@ describe("the selection", () => {
   test("is cleared by a click on the canvas", async () => {
     const { el, core } = await mounted();
     act(() => {
-      core.selection.set([{ block: "c" }, { option: "n_rows" }]);
+      core.selection.set([{ block: "c" }, { option: core.id("blockr.core", "n_rows") }]);
     });
     const pane = el.querySelector(".react-flow__pane");
     if (pane === null) throw new Error("No pane");
