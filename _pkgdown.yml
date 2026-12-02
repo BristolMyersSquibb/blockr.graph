@@ -9,3 +9,5 @@ navbar:
       menu:
       - text: User guide
         href: articles/user-guide.html
+      - text: Migration notes for app scripts
+        href: articles/migration-notes.html
