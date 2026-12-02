@@ -28,7 +28,7 @@ Suggests:
     rmarkdown,
     quarto
 Remotes:
-    BristolMyersSquibb/blockr.core@914-option-ids
+    BristolMyersSquibb/blockr.core@js-state
 Config/testthat/edition: 3
 VignetteBuilder: quarto
 URL: https://bristolmyerssquibb.github.io/blockr.graph/
