@@ -11,6 +11,7 @@
     "./xyflow-620d14df.js",
     "./bubblesets-0382f1ff.js",
     "react/jsx-runtime",
+    "@blockr/core/components",
     "@blockr/ui"
   ],
   "xyflow-620d14df.js": [

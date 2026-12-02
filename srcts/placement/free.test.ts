@@ -1,8 +1,8 @@
 // Where a paste or an add lands near the point at which the user pastes or
 // adds it (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.1#placing-added-blocks).
 // The boards here have the normal spacing, whose gap is 70 px, and every
-// block's name is one letter, so every block's node is the mark's 32 px across
-// and 52 px tall with its name.
+// block's name is one letter, so every block's node is the block icon's 32 px
+// across and 52 px tall with its name.
 
 import { describe, expect, test } from "vitest";
 import { blockBox, canvasOf } from "../geometry/index.ts";

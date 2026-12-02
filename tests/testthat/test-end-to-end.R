@@ -76,7 +76,7 @@ test_that("the DAG keeps where a drag moves a block once the drag ends", {
 
   before <- app_position(app, "iris")
   zoom <- app_zoom(app)
-  from <- center_of(app, mark_js("iris"))
+  from <- center_of(app, block_icon_js("iris"))
 
   drag_mouse(
     app,
@@ -112,7 +112,7 @@ test_that("a block dropped on another stack's shape moves and joins no stack", {
 
   drag_mouse(
     app,
-    center_of(app, mark_js("head")),
+    center_of(app, block_icon_js("head")),
     shape_point(app, "cw")
   )
 
@@ -295,7 +295,7 @@ test_that("Ctrl+C and Ctrl+V paste the block near the middle, on nothing", {
   }
   withr::defer(page$parent$Browser$resetPermissions())
 
-  click_at(app, center_of(app, mark_js("bod")))
+  click_at(app, center_of(app, block_icon_js("bod")))
   press_key(app, "c", "KeyC", 67L, CTRL)
 
   # Copy puts the JSON board on the system's clipboard, whose text the
@@ -413,7 +413,7 @@ test_that("a paste with nothing to paste says why in a toast", {
     awaitPromise = TRUE,
     userGesture = TRUE
   )
-  click_at(app, center_of(app, mark_js("bod")))
+  click_at(app, center_of(app, block_icon_js("bod")))
   press_paste(app)
   expect_false(toast("The clipboard holds no board objects to paste."))
 
@@ -426,7 +426,7 @@ test_that("the arrow keys move the selected block, in one step", {
   wait_for_dag(app)
 
   before <- app_position(app, "iris")
-  click_at(app, center_of(app, mark_js("iris")))
+  click_at(app, center_of(app, block_icon_js("iris")))
 
   for (i in 1:3) {
     press_key(app, "ArrowRight", key_code = 39L)
@@ -464,7 +464,7 @@ test_that("under the board lock, a drag moves blocks and changes no more", {
   before <- app_position(app, "head")
   drag_mouse(
     app,
-    center_of(app, mark_js("head")),
+    center_of(app, block_icon_js("head")),
     shape_point(app, "cw")
   )
 
