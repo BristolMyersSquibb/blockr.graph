@@ -678,7 +678,7 @@ describe("the toolbar", () => {
     expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
   });
 
-  test("pops out Move to stack in place of Add to stack on a selection that holds a block in a stack, and never Remove from stack", async () => {
+  test("pops out Create stack and Add to stack on a selection, and Create stack alone where a stack holds one of the selected blocks", async () => {
     const { el, core, stub } = await mounted();
     const label = "Add the selection to a stack";
     act(() => {
@@ -696,12 +696,12 @@ describe("the toolbar", () => {
     });
     expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
     // So core offers Move to stack, to s1, and Remove from stack in place of
-    // Add to stack, and the + leaves Remove from stack to the menus.
+    // Add to stack, which the toolbar leaves to the menus.
     act(() => {
       core.selection.set([{ block: "c" }, { block: "f" }]);
     });
     await pointerPress(button(el, label));
-    expect(menuItems(openMenu(label))).toEqual(["Create stack", "Move to stack"]);
+    expect(menuItems(openMenu(label))).toEqual(["Create stack"]);
   });
 
   test("opens what a button opens to the right of the toolbar, level with the toolbar's edge above the button", async () => {

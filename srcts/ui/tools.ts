@@ -8,17 +8,16 @@
 // - On the selection, while the user has selected something: a + that pops
 //   out Create stack and Add to stack, then Copy, Cut and Remove.
 //   Where a stack holds one of the selected blocks, core offers Move to stack
-//   and Remove from stack in place of Add to stack, and the + pops out
-//   Move to stack.
+//   and Remove from stack in place of Add to stack.
+//   The toolbar leaves both to the menus of a block and of the selection, so
+//   on such a selection the + pops out Create stack alone.
 //
 // The list names core's board actions by the roles that they play, so that a
 // board action that the app picks for a role takes its place, and the DAG's
 // own by their ids within blockr.graph.
-// A + pops out the board actions that add, as its icon says: on the board, a
+// A + pops out board actions that add, as its icon says: on the board, a
 // block, a link or a stack, and on the selection, the selected blocks to a
 // new stack or to one that the board holds.
-// So it leaves out Remove from stack, which adds nothing, and which the menus
-// of a block and of the selection offer.
 // A button shows its board action's icon, or the DAG's own where the board
 // action has none, as a board action that an app picks for a role may lack
 // one.
@@ -65,11 +64,7 @@ export const BOARD_TOOLS: readonly Tool[] = [
 ];
 
 export const SELECTION_TOOLS: readonly Tool[] = [
-  {
-    kind: "add",
-    label: "Add the selection to a stack",
-    actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }, { role: "move_to_stack_role" }],
-  },
+  { kind: "add", label: "Add the selection to a stack", actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }] },
   { kind: "button", action: { id: COPY } },
   { kind: "button", action: { id: CUT } },
   { kind: "button", action: { role: "remove_selected_role" }, icon: BIN },
