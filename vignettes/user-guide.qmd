@@ -189,7 +189,7 @@ Dragging a stack's shape or box moves the stack with its blocks.
 A drag selects nothing, so moving a block does not show it in the frontend.
 A drag changes no stack.
 A block that the user drags out of its stack stays in the stack, which stretches to hold it.
-A block that the user drops on another stack stays out of that stack.
+A block that the user drops on another stack stays out of that stack, and lands beside it (see [Keeping stacks apart](#keeping-stacks-apart)).
 Add to stack, Move to stack and Remove from stack, in the block's menu, and Edit stack, in the stack's menu, change which stack holds a block.
 A drag is one step.
 
@@ -406,6 +406,18 @@ Add to stack and Create stack are such steps.
 The stack that the step grew or formed stays where it is.
 The blocks and the stacks that lie in it, or within the spacing's gap of it, move off it, under either placement.
 A stack in the way moves as one, with all its blocks.
+
+A drag can leave a block or a stack on another stack, or a stack on a block.
+The DAG then makes room in the same way:
+
+- A block that the user drops on a stack moves off it, to one gap beside it, and the stack stays where it is.
+  This holds for the small box of a collapsed stack, or of a stack that holds no block, as for a stack that shows its blocks.
+- A collapsed stack, or a stack that holds no block, moves off what the user drops it on in the same way, a stack or a block.
+- Where the user drags a stack that shows its blocks over a block or another stack, the dragged stack stays where the user drops it, and the block or the other stack moves off it.
+- A block that the user drops on another block stays there.
+- A block or a stack that the user drops near another, outside it, stays where the user drops it.
+
+The drag and what moves to make room for it are one step, which Undo takes back together.
 
 Switching the stack style makes room around every stack in the same way, since a box covers more than a hull, and a hull more than a bubble.
 Switching the style is one step, which Undo takes back with the blocks that it moved.

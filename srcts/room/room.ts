@@ -9,9 +9,12 @@
 // - For what Repulsion places, each node's target is where it sits, and what
 //   the step adds stays where it starts, so that what lies within the gap of
 //   it moves off it.
-// - For the stacks that a step grew or formed, each node's target is where
-//   it sits, and each of those stacks stays where it is, so that what lies in
-//   what the stack covers or within the gap of it moves off it.
+// - For the stacks that a step grew or formed, and for those in which it
+//   left a block or another stack that they do not hold, each node's target
+//   is where it sits, and each of those stacks stays where it is, so that
+//   what lies in what the stack covers or within the gap of it moves off it.
+//   The same holds for a block, or a stack that shows as one box, on which
+//   a drag dropped a stack that shows as one box, or a block.
 //
 // Each gives the changes of the nodes that it moves: the positions of
 // blocks, and of stacks that hold no block. Each stack moves as one, so that
@@ -32,7 +35,7 @@
 // move one by one instead, as blocks in no stack do, so that they make room
 // for it.
 
-import type { BlockId, StackId } from "@blockr/core";
+import type { BlockId, BoardObject, StackId } from "@blockr/core";
 import {
   canvasNodes,
   changed,
@@ -107,6 +110,12 @@ export interface Added {
   readonly stacks: ReadonlySet<StackId>;
 }
 
+// Blocks and stacks, by their ids.
+export interface Ids {
+  readonly blocks: ReadonlySet<BlockId>;
+  readonly stacks: ReadonlySet<StackId>;
+}
+
 // Making room for what a step adds, as Repulsion places it: what it adds
 // stays where it starts, and so does each block that the same step moves, as
 // where the assistant moves a block in the edit that adds another beside it,
@@ -132,45 +141,50 @@ export function makeRoom(canvas: Canvas, added: Added, moved: ReadonlySet<BlockI
   return pushing(canvas, roomNodes(canvas, split), push, gap);
 }
 
-// Making room for the stacks that a step grew or formed, once the DAG has
-// placed what the step adds: each of them stays where it is, as a stack that
-// expands does, and the nodes that lie in what it covers or within the gap
-// of it move off it, each stack as one.
+// Making room around the blocks and the stacks that `around` names, once the
+// DAG has placed what the step adds: each of them stays where it is, as a
+// stack that expands does, and the nodes that lie in it or within the gap of
+// it move off it, each stack as one. The stacks are those that a step grew
+// or formed, and those that a step left a block or another stack on. The
+// blocks are those on which a drag dropped a collapsed stack, or a stack
+// that holds no block (../plugin).
 // The blocks and the stacks that `kept` names stay where they are, with the
 // stacks that hold them, and keep what they had, as what the step adds or
 // moves does under Repulsion.
-// It moves nothing where no node lies in what one of the stacks covers or
-// within the gap of it, by more than the least move that counts.
-export function clearStacks(
-  canvas: Canvas,
-  stacks: ReadonlySet<StackId>,
-  kept: { readonly blocks: ReadonlySet<BlockId>; readonly stacks: ReadonlySet<StackId> },
-  gap: number,
-): Changes {
+// It moves nothing where no node lies in one of them or within the gap of
+// it, by more than the least move that counts.
+export function clearAround(canvas: Canvas, around: Ids, kept: Ids, gap: number): Changes {
   const nodes = roomNodes(canvas);
   const holds = (stack: StackId) => (canvas.board.stacks[stack]?.blocks ?? []).some((block) => kept.blocks.has(block));
   const push = (node: RoomNode): Push | undefined => {
     const stack = asStack(node);
-    if (stack === null) return kept.blocks.has(node.id) ? "none" : undefined;
-    if (stacks.has(stack)) return "all";
+    if (stack === null) {
+      if (around.blocks.has(node.id)) return "all";
+      return kept.blocks.has(node.id) ? "none" : undefined;
+    }
+    if (around.stacks.has(stack)) return "all";
     return kept.stacks.has(stack) || holds(stack) ? "none" : undefined;
   };
-  const grown = nodes.filter((node) => push(node) === "all").map((node) => node.box);
-  const crowded = nodes.some((node) => push(node) === undefined && grown.some((box) => overlaps(node.box, box, gap - LEAST)));
+  const fixed = nodes.filter((node) => push(node) === "all").map((node) => node.box);
+  const crowded = nodes.some((node) => push(node) === undefined && fixed.some((box) => overlaps(node.box, box, gap - LEAST)));
   return crowded ? pushing(canvas, nodes, push, gap) : NO_CHANGES;
 }
 
-// Making room around each of the stacks in turn, in the order given, as
-// clearStacks() does around one, on the canvas that the turns before leave.
-// So a stack that lies in what another covers moves out of it, which making
-// room around both at once would not do, since it holds both where they are.
+// Making room around each of the blocks and the stacks in turn, in the order
+// given, as clearAround() does around one, on the canvas that the turns
+// before leave. So a stack that lies in what another covers moves out of it,
+// which making room around both at once would not do, since it holds both
+// where they are.
 export function clearEach(
   canvas: Canvas,
-  stacks: readonly StackId[],
-  kept: { readonly blocks: ReadonlySet<BlockId>; readonly stacks: ReadonlySet<StackId> },
+  around: readonly Extract<BoardObject, { block: BlockId } | { stack: StackId }>[],
+  kept: Ids,
   gap: number,
 ): Changes {
-  return stacks.reduce((done, stack) => merged(done, clearStacks(changed(canvas, done), new Set([stack]), kept, gap)), NO_CHANGES);
+  return around.reduce((done, object) => {
+    const one: Ids = "block" in object ? { blocks: new Set([object.block]), stacks: new Set() } : { blocks: new Set(), stacks: new Set([object.stack]) };
+    return merged(done, clearAround(changed(canvas, done), one, kept, gap));
+  }, NO_CHANGES);
 }
 
 // The changes of the nodes that move as the fixed nodes push them, from

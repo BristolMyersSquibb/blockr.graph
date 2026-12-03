@@ -11,7 +11,8 @@
 //   every block and every stack without blocks that moved, so that a drag is
 //   one step.
 //   A drag changes no stack, so a block that the user drops on the shape or
-//   the box of another stack stays out of that stack (./moves.ts).
+//   the box of another stack stays out of that stack, and lands one gap
+//   beside it (./moves.ts).
 //   While the drag lasts, the shapes of stacks do not keep clear of what it
 //   moves, so that the shapes that it passes over stay as they are
 //   (../shape).
