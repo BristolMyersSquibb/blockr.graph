@@ -1,9 +1,10 @@
 // Making room around what the DAG places, around a stack that collapses or
-// expands, and around a stack whose shape a step grew or formed, through one
+// expands, around a stack whose shape a step grew or formed, and around a
+// stack in which a step left a block or another stack, through one
 // projection that VPSC solves exactly along each axis.
 
 export { closePairs } from "./pairs.ts";
 export { project } from "./project.ts";
 export type { Body, Push } from "./project.ts";
 export { clearBox, clearEach, clearStacks, closeUp, makeRoom } from "./room.ts";
-export type { Added } from "./room.ts";
+export type { Added, Kept } from "./room.ts";

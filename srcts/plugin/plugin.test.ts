@@ -5,7 +5,8 @@ import type { Board, Delta } from "@blockr/core";
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { collapse, expand } from "../collapse/index.ts";
-import { boxOfBlock, canvasOf, distance, gapOf, overlaps, shownBox } from "../geometry/index.ts";
+import { boxOfBlock, canvasOf, coveredBoxes, distance, gapOf, overlaps, shownBox } from "../geometry/index.ts";
+import type { Box } from "../geometry/index.ts";
 import { layOut, loadDagre } from "../layout/index.ts";
 import { GRAPH, isPoint } from "../state/index.ts";
 import type { Layout, Point } from "../state/index.ts";
@@ -31,6 +32,24 @@ function patched(board: Board, patches: readonly { op: string; path: string; val
   }
   return withState(board, state);
 }
+
+// The board after the step, with the patches of afterStep applied.
+const stepped = (board: Board, before: Board) => patched(board, afterStep(board, before, GRAPH));
+const positions = (board: Board, blocks: readonly string[]) => blocks.map((block) => stateOf(board).positions[block]);
+
+// The example `stacks`: a chain of Dataset, Head and Rbind on the left, and
+// the stack Joins on the right.
+const example: BoardSpec = {
+  blocks: { iris: "Dataset", head: "Head", bound: "Rbind", bod: "Dataset", cw: "Dataset", joined: "Merge" },
+  links: [
+    ["iris", "head"],
+    ["head", "bound"],
+    ["bod", "joined"],
+    ["cw", "joined"],
+  ],
+  stacks: { joins: ["bod", "cw", "joined"] },
+  state: { positions: { iris: at(0, 0), head: at(0, 150), bound: at(0, 300), bod: at(300, 0), cw: at(450, 0), joined: at(375, 150) } },
+};
 
 describe("the class's update", () => {
   const board = boardOf({
@@ -130,24 +149,6 @@ describe("the class's afterStep", () => {
 
 describe("making room around the stacks that a step grows or forms", () => {
   const gap = gapOf("normal");
-
-  // The board after the step, with the patches of afterStep applied.
-  const stepped = (board: Board, before: Board) => patched(board, afterStep(board, before, GRAPH));
-  const positions = (board: Board, blocks: readonly string[]) => blocks.map((block) => stateOf(board).positions[block]);
-
-  // The example `stacks`: a chain of Dataset, Head and Rbind on the left, and
-  // the stack Joins on the right.
-  const example: BoardSpec = {
-    blocks: { iris: "Dataset", head: "Head", bound: "Rbind", bod: "Dataset", cw: "Dataset", joined: "Merge" },
-    links: [
-      ["iris", "head"],
-      ["head", "bound"],
-      ["bod", "joined"],
-      ["cw", "joined"],
-    ],
-    stacks: { joins: ["bod", "cw", "joined"] },
-    state: { positions: { iris: at(0, 0), head: at(0, 150), bound: at(0, 300), bod: at(300, 0), cw: at(450, 0), joined: at(375, 150) } },
-  };
 
   test("makes room around every expanded stack where the step switches the stack style from bubble to box", () => {
     // Block c sits in the corner of the box of the stack s, a gap from the
@@ -365,6 +366,123 @@ describe("making room around the stacks that a step grows or forms", () => {
     const before = boardOf(example);
     const board = boardOf({ ...example, state: { positions: { ...example.state?.positions, iris: at(-50, 0) } } });
     expect(afterStep(board, before, GRAPH)).toEqual([]);
+  });
+});
+
+describe("making room where a step leaves a block or a stack in a stack that does not hold it", () => {
+  const gap = gapOf("normal");
+  const canvas = (board: Board) => canvasOf(board, stateOf(board));
+
+  // How far the box lies from what the stack covers, 0 where it lies in it.
+  const from = (board: Board, box: Box | undefined, stack: string) =>
+    Math.min(...coveredBoxes(canvas(board), stack).map((cover) => (box === undefined ? 0 : distance(box, cover))));
+
+  // The stack s holds the blocks a and b, one above the other, and block x
+  // sits 300 px to the right of them.
+  const beside: BoardSpec = {
+    blocks: { a: "A", b: "B", x: "X" },
+    stacks: { s: ["a", "b"] },
+    state: { positions: { a: at(0, 0), b: at(0, 122), x: at(300, 60) } },
+  };
+
+  test.each(["bubble", "hull", "box"] as const)(
+    "moves a block that a drag drops on a stack off it, to one gap beside it, and leaves the stack where it is, under %s",
+    (stack_style) => {
+      // The drag drops Head on Dataset cw of the stack Joins, 30 px below the
+      // middle of cw.
+      const plain = boardOf(example);
+      const before = withState(plain, { layout: { ...stateOf(plain).layout, stack_style } });
+      const board = withState(before, { positions: { ...stateOf(before).positions, head: at(450, 30) } });
+      expect(intruders(canvas(board))).toEqual([["block:head", "joins"]]);
+      const after = stepped(board, before);
+      expect(stateOf(after).positions.head).not.toEqual(at(450, 30));
+      expect(intruders(canvas(after), gap - 0.5)).toEqual([]);
+      expect(from(after, boxOfBlock(canvas(after), "head"), "joins")).toBeCloseTo(gap, 0);
+      const joins = ["bod", "cw", "joined"];
+      expect(positions(after, joins)).toEqual(positions(board, joins));
+    },
+  );
+
+  test("moves a block that a dragged stack lands on off the stack, and leaves the stack where the drag put it", () => {
+    const before = boardOf(beside);
+    const board = withState(before, { positions: { a: at(280, 0), b: at(280, 122), x: at(300, 60) } });
+    expect(intruders(canvas(board))).toEqual([["block:x", "s"]]);
+    const after = stepped(board, before);
+    expect(intruders(canvas(after), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["a", "b"])).toEqual([at(280, 0), at(280, 122)]);
+  });
+
+  test("moves a stack that a dragged stack lands on off it, as one, and leaves the dragged stack where the drag put it", () => {
+    // The drag moves the stack s1 onto the stack s2, so that the padding
+    // around the blocks of s1 overlaps the padding around those of s2.
+    const spec: BoardSpec = {
+      blocks: { a: "A", b: "B", c: "C", d: "D" },
+      stacks: { s1: ["a", "b"], s2: ["c", "d"] },
+      state: { positions: { a: at(0, 0), b: at(0, 122), c: at(400, 0), d: at(400, 122) } },
+    };
+    const before = boardOf(spec);
+    const board = withState(before, { positions: { a: at(340, 30), b: at(340, 152), c: at(400, 0), d: at(400, 122) } });
+    const apart = (of: Board) => Math.min(...coveredBoxes(canvas(of), "s1").map((box) => from(of, box, "s2")));
+    expect(apart(board)).toBe(0);
+    const after = stepped(board, before);
+    expect(positions(after, ["a", "b"])).toEqual([at(340, 30), at(340, 152)]);
+    expect(reshaped(canvas(board), canvas(after))).toEqual([]);
+    expect(stateOf(after).positions.c?.x).toBeGreaterThan(400);
+    expect(apart(after)).toBeGreaterThan(gap - 0.5);
+  });
+
+  test("moves a collapsed stack that a drag drops on a stack off it, as one", () => {
+    const spec: BoardSpec = {
+      blocks: { a: "A", b: "B", c: "C", d: "D" },
+      stacks: { s1: ["a", "b"], s2: ["c", "d"] },
+      state: { positions: { a: at(0, 0), b: at(0, 122), c: at(600, 0), d: at(600, 122) } },
+    };
+    const open = boardOf(spec);
+    const before = withState(open, folded(stateOf(open), collapse(open, stateOf(open), "s1")));
+    // The drag moves the small box of s1 onto s2, and the hidden blocks of s1
+    // with it.
+    const held = stateOf(before).positions;
+    const dragged = (block: string) => at((held[block]?.x ?? 0) + 560, (held[block]?.y ?? 0) + 40);
+    const board = withState(before, { positions: { ...held, a: dragged("a"), b: dragged("b") } });
+    expect(intruders(canvas(board))).toEqual([["stack:s1", "s2"]]);
+    const after = stepped(board, before);
+    expect(intruders(canvas(after), gap - 0.5)).toEqual([]);
+    expect(reshaped(canvas(board), canvas(after))).toEqual([]);
+    expect(positions(after, ["c", "d"])).toEqual(positions(board, ["c", "d"]));
+  });
+
+  test("moves a stack that holds no block, which a drag drops on a stack, off it", () => {
+    const spec: BoardSpec = {
+      blocks: { c: "C", d: "D" },
+      stacks: { e: [], s2: ["c", "d"] },
+      state: { positions: { c: at(600, 0), d: at(600, 122) }, stacks: { e: at(0, 0) } },
+    };
+    const before = boardOf(spec);
+    const board = withState(before, { stacks: { e: at(600, 60) } });
+    expect(intruders(canvas(board))).toEqual([["stack:e", "s2"]]);
+    const after = stepped(board, before);
+    expect(intruders(canvas(after), gap - 0.5)).toEqual([]);
+    expect(positions(after, ["c", "d"])).toEqual([at(600, 0), at(600, 122)]);
+  });
+
+  test("leaves a block that a drag leaves near a stack, outside it, where the drag put it", () => {
+    // Block x lands 48 px from the padding around block a.
+    const before = boardOf(beside);
+    const board = withState(before, { positions: { ...stateOf(before).positions, x: at(100, 60) } });
+    expect(intruders(canvas(board))).toEqual([]);
+    expect(intruders(canvas(board), gap)).toEqual([["block:x", "s"]]);
+    expect(afterStep(board, before, GRAPH)).toEqual([]);
+  });
+
+  test("moves only the block that a drag drops on a stack, of the blocks that the drag moves", () => {
+    // The drag moves block x into the padding around block a, and block y
+    // near block b, outside the stack.
+    const spec: BoardSpec = { ...beside, blocks: { ...beside.blocks, y: "Y" }, state: { positions: { a: at(0, 0), b: at(0, 122), x: at(300, 0), y: at(300, 122) } } };
+    const before = boardOf(spec);
+    const board = withState(before, { positions: { ...stateOf(before).positions, x: at(20, 0), y: at(110, 122) } });
+    const patches = afterStep(board, before, GRAPH);
+    expect(patches.map((patch) => patch.path)).toEqual([path("positions", "x")]);
+    expect(intruders(canvas(patched(board, patches)))).toEqual([]);
   });
 });
 

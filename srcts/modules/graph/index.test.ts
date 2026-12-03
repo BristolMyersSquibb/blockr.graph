@@ -217,6 +217,17 @@ describe("the class as steps change the board", () => {
     expect(dag(core).positions.c).toEqual(ROW.c);
   });
 
+  test("moves a block that a drag drops on a stack off it, in the drag's undo step", async () => {
+    const { core } = await start(placed);
+    // The drag drops block c on block b of the stack s1.
+    await core.commands.run(core.id("blockr.graph", "change_position"), { positions: { c: { x: 150, y: 30 } } });
+    expect(dag(core).positions.c).not.toEqual({ x: 150, y: 30 });
+    expect(intruders(canvasOf(core.store.board(), dag(core)))).toEqual([]);
+    expect([dag(core).positions.a, dag(core).positions.b]).toEqual([ROW.a, ROW.b]);
+    core.store.undo();
+    expect(dag(core).positions).toEqual(ROW);
+  });
+
   test("gives a stack that a step empties a position where its box was", async () => {
     const { core } = await start(placed);
     await core.commands.run(core.id("blockr.core", "change_stack"), { id: "s1", blocks: [] });
@@ -230,13 +241,15 @@ describe("the class as steps change the board", () => {
 describe("the DAG's commands", () => {
   test("move blocks, and stacks that hold no block, in an undo step", async () => {
     const { core } = await start(placed);
+    // The stack s2 lands below the stack s1, outside it, so that it stays
+    // where the command puts it.
     const took = await core.commands.run(core.id("blockr.graph", "change_position"), {
       positions: { a: { x: 1, y: 2 } },
-      stacks: { s2: { x: 3, y: 4 } },
+      stacks: { s2: { x: 3, y: 400 } },
     });
     expect(took).toBe(true);
     expect(dag(core).positions.a).toEqual({ x: 1, y: 2 });
-    expect(dag(core).stacks.s2).toEqual({ x: 3, y: 4 });
+    expect(dag(core).stacks.s2).toEqual({ x: 3, y: 400 });
   });
 
   test("round the positions given while snapping is on", async () => {

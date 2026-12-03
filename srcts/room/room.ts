@@ -9,9 +9,10 @@
 // - For what Repulsion places, each node's target is where it sits, and what
 //   the step adds stays where it starts, so that what lies within the gap of
 //   it moves off it.
-// - For the stacks that a step grew or formed, each node's target is where
-//   it sits, and each of those stacks stays where it is, so that what lies in
-//   what the stack covers or within the gap of it moves off it.
+// - For the stacks that a step grew or formed, and for those in which it
+//   left a block or another stack that they do not hold, each node's target
+//   is where it sits, and each of those stacks stays where it is, so that
+//   what lies in what the stack covers or within the gap of it moves off it.
 //
 // Each gives the changes of the nodes that it moves: the positions of
 // blocks, and of stacks that hold no block. Each stack moves as one, so that
@@ -107,6 +108,13 @@ export interface Added {
   readonly stacks: ReadonlySet<StackId>;
 }
 
+// What making room around a stack keeps where it is: blocks, and stacks that
+// hold no block.
+export interface Kept {
+  readonly blocks: ReadonlySet<BlockId>;
+  readonly stacks: ReadonlySet<StackId>;
+}
+
 // Making room for what a step adds, as Repulsion places it: what it adds
 // stays where it starts, and so does each block that the same step moves, as
 // where the assistant moves a block in the edit that adds another beside it,
@@ -132,10 +140,11 @@ export function makeRoom(canvas: Canvas, added: Added, moved: ReadonlySet<BlockI
   return pushing(canvas, roomNodes(canvas, split), push, gap);
 }
 
-// Making room for the stacks that a step grew or formed, once the DAG has
-// placed what the step adds: each of them stays where it is, as a stack that
-// expands does, and the nodes that lie in what it covers or within the gap
-// of it move off it, each stack as one.
+// Making room for the stacks that a step grew or formed, and for those in
+// which it left a block or another stack that they do not hold, once the DAG
+// has placed what the step adds: each of them stays where it is, as a stack
+// that expands does, and the nodes that lie in what it covers or within the
+// gap of it move off it, each stack as one.
 // The blocks and the stacks that `kept` names stay where they are, with the
 // stacks that hold them, and keep what they had, as what the step adds or
 // moves does under Repulsion.
@@ -144,7 +153,7 @@ export function makeRoom(canvas: Canvas, added: Added, moved: ReadonlySet<BlockI
 export function clearStacks(
   canvas: Canvas,
   stacks: ReadonlySet<StackId>,
-  kept: { readonly blocks: ReadonlySet<BlockId>; readonly stacks: ReadonlySet<StackId> },
+  kept: Kept,
   gap: number,
 ): Changes {
   const nodes = roomNodes(canvas);
@@ -167,7 +176,7 @@ export function clearStacks(
 export function clearEach(
   canvas: Canvas,
   stacks: readonly StackId[],
-  kept: { readonly blocks: ReadonlySet<BlockId>; readonly stacks: ReadonlySet<StackId> },
+  kept: Kept,
   gap: number,
 ): Changes {
   return stacks.reduce((done, stack) => merged(done, clearStacks(changed(canvas, done), new Set([stack]), kept, gap)), NO_CHANGES);

@@ -15,13 +15,17 @@
 //    formed, whatever the placement, so that no block that a stack does not
 //    hold lies in what the stack covers, nor within the gap of it, and no
 //    two stacks come that close to each other (clearStacks() in ../room).
+//    A step can also leave a block or another stack in an expanded stack, as
+//    a drag does. Where the step moved one of the two, it makes room around
+//    that stack in the same way (intrudedStacks()).
 //    A step that switches the stack style makes room around every expanded
 //    stack in the same way, since what a stack covers changes: its box
 //    covers more than its hull, which covers more than the padding around
 //    its blocks, and its head sits at the box's top right corner under box,
-//    but above its topmost block under bubble and hull. It makes room around one stack at a time, in the order that the
-//    board holds them, so that a stack that lies in the box of another moves
-//    out of it.
+//    but above its topmost block under bubble and hull.
+//    It makes room around one stack at a time, in the order that the board
+//    holds them, so that a stack that lies in what another covers moves out
+//    of it.
 // 4. It drops each block and stack that making room moves from what
 //    collapses moved, so that no expand puts it back.
 // 5. It drops the entry of each stack that holds a block and has a position.
@@ -40,7 +44,9 @@
 
 import type { Board, Patch, PluginClassId, StackId } from "@blockr/core";
 import {
+  bounds,
   boxOfBlock,
+  canvasNodes,
   canvasOf,
   changed,
   coveredBoxes,
@@ -48,14 +54,16 @@ import {
   gapOf,
   merged,
   NO_CHANGES,
+  overlaps,
   shownBox,
   snapChanges,
   snapPoint,
 } from "../geometry/index.ts";
-import type { Box, Canvas } from "../geometry/index.ts";
+import type { Box, Canvas, CanvasNode } from "../geometry/index.ts";
 import { changePatches, entryPatches, unmovedPatches } from "../patches/index.ts";
 import { placeAdded } from "../placement/index.ts";
-import { clearEach, clearStacks } from "../room/index.ts";
+import { clearEach } from "../room/index.ts";
+import type { Kept } from "../room/index.ts";
 import { graphState, isCollapse, isPoint } from "../state/index.ts";
 import type { GraphState, Point, StackEntry } from "../state/index.ts";
 
@@ -95,31 +103,25 @@ export function afterStep(board: Board, before: Board, plugin: Pick<PluginClassI
   }
 
   // Making room around each stack whose shape or box the step grew or formed,
+  // and around each stack in which the step leaves a block or another stack,
   // on the canvas that placing leaves, with the positions of the stacks that
   // the step leaves without blocks. Where the step switches the stack style,
-  // it makes room around those stacks and every expanded stack, one at a
-  // time. What the step adds, the blocks that it moves and
-  // the stacks without blocks that it moves stay where they are.
+  // it makes room around every expanded stack too. It makes room around one
+  // stack at a time. What the step adds, the blocks that it moves and the
+  // stacks without blocks that it moves stay where they are, but for what
+  // the step leaves in a stack that does not hold it (intrudedStacks()).
   const points = Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => (entry !== null && isPoint(entry) ? [[id, entry]] : [])));
   const canvas = changed(canvasOf(board, state), merged(placed, { positions: {}, points }));
   const grown = prior === undefined ? new Set<StackId>() : grownStacks(canvasOf(before, prior), canvas);
-  const kept = {
+  const intruded = intrudedStacks(canvas, {
     blocks: new Set([...added.blocks, ...moved]),
     stacks: new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))]),
-  };
+  });
   const switched = prior !== undefined && prior.layout.stack_style !== state.layout.stack_style;
   const expanded = (id: StackId) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
+  const around = Object.keys(board.stacks).filter((id) => grown.has(id) || intruded.stacks.has(id) || (switched && expanded(id)));
   const gap = gapOf(state.layout.spacing);
-  const cleared = switched
-    ? clearEach(
-        canvas,
-        Object.keys(board.stacks).filter((id) => grown.has(id) || expanded(id)),
-        kept,
-        gap,
-      )
-    : grown.size === 0
-      ? NO_CHANGES
-      : clearStacks(canvas, grown, kept, gap);
+  const cleared = around.length === 0 ? NO_CHANGES : clearEach(canvas, around, intruded.kept, gap);
   const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed, room);
 
@@ -196,6 +198,64 @@ function reshaped(before: Canvas, after: Canvas, stack: StackId): boolean {
     if (Math.abs(b.x - a.x - by.x) >= LEAST || Math.abs(b.y - a.y - by.y) >= LEAST) return true;
   }
   return false;
+}
+
+// The expanded stacks around which the DAG makes room, since the step leaves
+// a block or another stack in them that they do not hold, where the step
+// moved one of the two. A node lies in a stack where its box overlaps what
+// the stack covers.
+// The argument `kept` names what the step adds or moves, which making room
+// keeps where it is. The function gives it back without the nodes that move
+// off a stack, though the step moved them.
+// - A block in no stack, a collapsed stack and a stack that holds no block
+//   move off the stack that they lie in, and the stack stays where it is.
+//   So a block that the user drops on a stack lands one gap beside it, and
+//   a stack that the user drags over a block pushes the block off.
+// - Where the step moved an expanded stack onto another, the stack that it
+//   moved stays where the step put it, and the other moves off it, as one.
+//   So a stack that the user drags over another stack pushes it off, as it
+//   pushes a block off. Two stacks that the step both moved keep what they
+//   had.
+// A node that a drag leaves near a stack, outside what the stack covers,
+// stays where the drag put it.
+function intrudedStacks(canvas: Canvas, kept: Kept): { readonly stacks: ReadonlySet<StackId>; readonly kept: Kept } {
+  if (kept.blocks.size === 0 && kept.stacks.size === 0) return { stacks: new Set(), kept };
+  const { stacks } = canvas.board;
+  const holds = (stack: StackId) => (stacks[stack]?.blocks ?? []).some((block) => kept.blocks.has(block));
+  // The nodes that show as one box: blocks in no stack, collapsed stacks and
+  // stacks that hold no block.
+  const nodes = canvasNodes(canvas).filter((node) => node.kind === "stack" || node.stack === null);
+  // Whether the step moved the node. It moved a collapsed stack where it
+  // moved its blocks.
+  const moves = (node: CanvasNode) =>
+    node.kind === "block" ? kept.blocks.has(node.id) : canvas.points[node.id] === undefined ? holds(node.id) : kept.stacks.has(node.id);
+  const expanded = Object.keys(stacks).flatMap((id) => {
+    if (canvas.collapsed.has(id) || canvas.points[id] !== undefined) return [];
+    const covers = coveredBoxes(canvas, id);
+    const outer = bounds(covers);
+    return outer === undefined ? [] : [{ id, covers, outer, moved: holds(id) }];
+  });
+  const lies = (boxes: readonly Box[], stack: { readonly covers: readonly Box[]; readonly outer: Box }) =>
+    boxes.some((box) => overlaps(box, stack.outer) && stack.covers.some((cover) => overlaps(box, cover)));
+
+  const around = new Set<StackId>();
+  const off: CanvasNode[] = [];
+  for (const stack of expanded) {
+    for (const node of nodes) {
+      if (!(stack.moved || moves(node)) || !lies([node.box], stack)) continue;
+      around.add(stack.id);
+      if (moves(node)) off.push(node);
+    }
+    if (stack.moved && expanded.some((other) => other.id !== stack.id && lies(other.covers, stack))) around.add(stack.id);
+  }
+
+  const keeps = { blocks: new Set(kept.blocks), stacks: new Set(kept.stacks) };
+  for (const node of off) {
+    if (node.kind === "block") keeps.blocks.delete(node.id);
+    else if (canvas.points[node.id] !== undefined) keeps.stacks.delete(node.id);
+    else for (const block of stacks[node.id]?.blocks ?? []) keeps.blocks.delete(block);
+  }
+  return { stacks: around, kept: keeps };
 }
 
 // Whether the first box lies within the second.

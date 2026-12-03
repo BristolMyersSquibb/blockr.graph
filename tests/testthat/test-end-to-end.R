@@ -103,7 +103,7 @@ test_that("the DAG keeps where a drag moves a block once the drag ends", {
   )
 })
 
-test_that("a block dropped on another stack's shape moves and joins no stack", {
+test_that("a block dropped on another stack's shape lands beside the stack", {
 
   app <- local_example_app("stacks")
   wait_for_dag(app)
@@ -123,6 +123,34 @@ test_that("a block dropped on another stack's shape moves and joins no stack", {
 
   # The step that moves the block holds no change of a stack.
   expect_identical(app_stack_blocks(app, "joins"), c("bod", "cw", "joined"))
+
+  # The drop leaves the node of head in the padding around cw, which the
+  # shape of Joins holds, and the DAG moves head out of the padding around
+  # each block of Joins.
+  node_js <- function(block) {
+    paste0(
+      "document.querySelector(\".react-flow__node[data-id='b:", block, "']\")"
+    )
+  }
+  outside <- function() {
+    padding <- 20 * app_zoom(app)
+    head <- box_of(app, node_js("head"))
+    all(
+      lgl_ply(
+        app_stack_blocks(app, "joins"),
+        function(block) {
+          other <- box_of(app, node_js(block))
+          max(
+            other[["x"]] - padding - head[["x"]] - head[["width"]],
+            head[["x"]] - other[["x"]] - other[["width"]] - padding,
+            other[["y"]] - padding - head[["y"]] - head[["height"]],
+            head[["y"]] - other[["y"]] - other[["height"]] - padding
+          ) > 0
+        }
+      )
+    )
+  }
+  wait_until(outside, function() "the DAG to move head off the stack Joins")
 })
 
 test_that("the Layout menu draws the stacks as boxes, which undo takes back", {
