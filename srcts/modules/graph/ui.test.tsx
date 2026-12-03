@@ -678,6 +678,32 @@ describe("the toolbar", () => {
     expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
   });
 
+  test("pops out Create stack and Add to stack on a selection, and Create stack alone where a stack holds one of the selected blocks", async () => {
+    const { el, core, stub } = await mounted();
+    const label = "Add the selection to a stack";
+    act(() => {
+      core.selection.set([{ block: "c" }, { block: "f" }]);
+    });
+    await pointerPress(button(el, label));
+    expect(menuItems(openMenu(label))).toEqual(["Create stack", "Add to stack"]);
+    // Create stack takes c and f into a new stack.
+    await pointerPress(menuItem(openMenu(label), "Create stack"));
+    await vi.waitFor(() => {
+      expect(stub.menu()?.level()?.rows.map((row) => row.label)).toEqual(["Name"]);
+    });
+    await act(async () => {
+      await stub.menu()?.pick("Name");
+    });
+    expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
+    // So core offers Move to stack, to s1, and Remove from stack in place of
+    // Add to stack, which the toolbar leaves to the menus.
+    act(() => {
+      core.selection.set([{ block: "c" }, { block: "f" }]);
+    });
+    await pointerPress(button(el, label));
+    expect(menuItems(openMenu(label))).toEqual(["Create stack"]);
+  });
+
   test("opens what a button opens to the right of the toolbar, level with the toolbar's edge above the button", async () => {
     const { el, core } = await mounted();
     // The toolbar is 36 px wide at 10, 10, and holds the button 4 px in from
