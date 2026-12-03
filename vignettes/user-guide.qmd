@@ -275,8 +275,8 @@ From the top, it holds:
 
 While the user has selected something, buttons for the selection follow:
 
-5. Change which stack holds the selection, a + that offers Create stack and Add to stack.
-   Where a stack holds one of the selected blocks, the + offers Move to stack and Remove from stack in place of Add to stack.
+5. Add the selection to a stack, a + that offers Create stack and Add to stack.
+   Where a stack holds one of the selected blocks, the + offers Move to stack in place of Add to stack.
 6. Copy, Cut and Remove.
 
 A block that the toolbar's Add block adds, and a stack that its Create stack adds, start at the middle of the view.

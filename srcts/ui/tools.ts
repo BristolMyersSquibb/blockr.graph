@@ -6,19 +6,19 @@
 // - On the board: a + that pops out Add block, Create link and Create stack,
 //   then Paste and Layout.
 // - On the selection, while the user has selected something: a + that pops
-//   out Create stack, Add to stack, Move to stack and Remove from stack, then
-//   Copy, Cut and Remove.
-//   Core offers Add to stack where no stack holds one of the selected blocks,
-//   and Move to stack and Remove from stack where a stack holds one.
-//   So the + never pops out Add to stack beside the other two.
+//   out Create stack and Add to stack, then Copy, Cut and Remove.
+//   Where a stack holds one of the selected blocks, core offers Move to stack
+//   and Remove from stack in place of Add to stack, and the + pops out
+//   Move to stack.
 //
 // The list names core's board actions by the roles that they play, so that a
 // board action that the app picks for a role takes its place, and the DAG's
 // own by their ids within blockr.graph.
-// A + pops out several board actions from one button, so that the toolbar
-// stays short.
-// On the board, they add a block, a link or a stack.
-// On the selection, they change which stack holds the selected blocks.
+// A + pops out the board actions that add, as its icon says: on the board, a
+// block, a link or a stack, and on the selection, the selected blocks to a
+// new stack or to one that the board holds.
+// So it leaves out Remove from stack, which adds nothing, and which the menus
+// of a block and of the selection offer.
 // A button shows its board action's icon, or the DAG's own where the board
 // action has none, as a board action that an app picks for a role may lack
 // one.
@@ -67,8 +67,8 @@ export const BOARD_TOOLS: readonly Tool[] = [
 export const SELECTION_TOOLS: readonly Tool[] = [
   {
     kind: "add",
-    label: "Change which stack holds the selection",
-    actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }, { role: "move_to_stack_role" }, { role: "remove_from_stack_role" }],
+    label: "Add the selection to a stack",
+    actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }, { role: "move_to_stack_role" }],
   },
   { kind: "button", action: { id: COPY } },
   { kind: "button", action: { id: CUT } },

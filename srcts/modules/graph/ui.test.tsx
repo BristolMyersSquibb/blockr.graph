@@ -651,7 +651,7 @@ describe("the toolbar", () => {
     act(() => {
       core.selection.set([{ block: "f" }]);
     });
-    for (const label of ["Change which stack holds the selection", "Copy", "Cut", "Remove"]) expect(hasButton(el, label)).toBe(true);
+    for (const label of ["Add the selection to a stack", "Copy", "Cut", "Remove"]) expect(hasButton(el, label)).toBe(true);
   });
 
   test("offers only what the board lock leaves", async () => {
@@ -660,7 +660,7 @@ describe("the toolbar", () => {
       core.selection.set([{ block: "f" }]);
     });
     for (const label of ["Layout", "Copy"]) expect(hasButton(el, label)).toBe(true);
-    for (const label of ["Add to the board", "Paste", "Change which stack holds the selection", "Cut", "Remove"]) expect(hasButton(el, label)).toBe(false);
+    for (const label of ["Add to the board", "Paste", "Add the selection to a stack", "Cut", "Remove"]) expect(hasButton(el, label)).toBe(false);
   });
 
   test("pops out the board actions of its +, and triggers the one that the user picks", async () => {
@@ -678,23 +678,30 @@ describe("the toolbar", () => {
     expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
   });
 
-  test("pops out Move to stack and Remove from stack on a selection that holds a block in a stack, and Add to stack on one that holds none", async () => {
-    const { el, core } = await mounted();
-    const label = "Change which stack holds the selection";
-    // The stack s1 holds b but not f.
-    // So the selection counts as one in a stack, and Move to stack offers s1.
+  test("pops out Move to stack in place of Add to stack on a selection that holds a block in a stack, and never Remove from stack", async () => {
+    const { el, core, stub } = await mounted();
+    const label = "Add the selection to a stack";
     act(() => {
-      core.selection.set([{ block: "b" }, { block: "f" }]);
-    });
-    await pointerPress(button(el, label));
-    expect(menuItems(openMenu(label))).toEqual(["Create stack", "Move to stack", "Remove from stack"]);
-    // Remove from stack asks nothing, so the pick takes b out of s1 at once.
-    await pointerPress(menuItem(openMenu(label), "Remove from stack"));
-    await vi.waitFor(() => {
-      expect(core.store.board().stacks.s1?.blocks).toEqual(["a"]);
+      core.selection.set([{ block: "c" }, { block: "f" }]);
     });
     await pointerPress(button(el, label));
     expect(menuItems(openMenu(label))).toEqual(["Create stack", "Add to stack"]);
+    // Create stack takes c and f into a new stack.
+    await pointerPress(menuItem(openMenu(label), "Create stack"));
+    await vi.waitFor(() => {
+      expect(stub.menu()?.level()?.rows.map((row) => row.label)).toEqual(["Name"]);
+    });
+    await act(async () => {
+      await stub.menu()?.pick("Name");
+    });
+    expect(Object.keys(core.store.board().stacks)).toHaveLength(2);
+    // So core offers Move to stack, to s1, and Remove from stack in place of
+    // Add to stack, and the + leaves Remove from stack to the menus.
+    act(() => {
+      core.selection.set([{ block: "c" }, { block: "f" }]);
+    });
+    await pointerPress(button(el, label));
+    expect(menuItems(openMenu(label))).toEqual(["Create stack", "Move to stack"]);
   });
 
   test("opens what a button opens to the right of the toolbar, level with the toolbar's edge above the button", async () => {
