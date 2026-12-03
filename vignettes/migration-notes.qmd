@@ -287,7 +287,7 @@ The DAG's own entries and items carry over.
 Its menus offer core's board actions, such as Add block, Create link and Remove block, and the DAG's own, Copy, Cut, Paste and Layout.
 Its toolbar holds its own controls, search, zoom in, zoom out and fit, and a short list of board actions.
 On the board, the list holds Add block, Create link, Create stack, Paste and Layout.
-On a selection, it holds Create stack, Add to stack, Copy, Cut and Remove.
+On a selection, it holds Create stack, Add to stack, Move to stack, Remove from stack, Copy, Cut and Remove.
 A board action that another package adds on the board or on a selection shows in the DAG's menus, but not on its toolbar.
 The user opens the menu of the board with a right click on the DAG's canvas, and the menu of a selection with a right click on the selection.
 

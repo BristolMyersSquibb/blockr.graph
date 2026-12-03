@@ -6,13 +6,19 @@
 // - On the board: a + that pops out Add block, Create link and Create stack,
 //   then Paste and Layout.
 // - On the selection, while the user has selected something: a + that pops
-//   out Create stack and Add to stack, then Copy, Cut and Remove.
+//   out Create stack, Add to stack, Move to stack and Remove from stack, then
+//   Copy, Cut and Remove.
+//   Core offers Add to stack where no stack holds one of the selected blocks,
+//   and Move to stack and Remove from stack where a stack holds one.
+//   So the + never pops out Add to stack beside the other two.
 //
 // The list names core's board actions by the roles that they play, so that a
 // board action that the app picks for a role takes its place, and the DAG's
-// own by their ids within blockr.graph. A + pops out board actions that share
-// an icon, the plus of core's that add, or that have none, as Add to stack, so
-// that no button needs an icon that tells apart a link from a stack.
+// own by their ids within blockr.graph.
+// A + pops out several board actions from one button, so that the toolbar
+// stays short.
+// On the board, they add a block, a link or a stack.
+// On the selection, they change which stack holds the selected blocks.
 // A button shows its board action's icon, or the DAG's own where the board
 // action has none, as a board action that an app picks for a role may lack
 // one.
@@ -59,7 +65,11 @@ export const BOARD_TOOLS: readonly Tool[] = [
 ];
 
 export const SELECTION_TOOLS: readonly Tool[] = [
-  { kind: "add", label: "Add the selection to a stack", actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }] },
+  {
+    kind: "add",
+    label: "Change which stack holds the selection",
+    actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }, { role: "move_to_stack_role" }, { role: "remove_from_stack_role" }],
+  },
   { kind: "button", action: { id: COPY } },
   { kind: "button", action: { id: CUT } },
   { kind: "button", action: { role: "remove_selected_role" }, icon: BIN },

@@ -3783,7 +3783,11 @@ var BOARD_TOOLS = [
   { kind: "button", action: { id: LAYOUT } }
 ];
 var SELECTION_TOOLS = [
-  { kind: "add", label: "Add the selection to a stack", actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }] },
+  {
+    kind: "add",
+    label: "Change which stack holds the selection",
+    actions: [{ role: "add_stack_role" }, { role: "add_to_stack_role" }, { role: "move_to_stack_role" }, { role: "remove_from_stack_role" }]
+  },
   { kind: "button", action: { id: COPY2 } },
   { kind: "button", action: { id: CUT } },
   { kind: "button", action: { role: "remove_selected_role" }, icon: BIN }

@@ -6,7 +6,8 @@
 // 2. The board actions of its list on the board (./tools.ts): a + that pops
 //    out Add block, Create link and Create stack, then Paste and Layout.
 // 3. While the user has selected something, those on the selection: a + that
-//    pops out Create stack and Add to stack, then Copy, Cut and Remove.
+//    pops out Create stack, Add to stack, Move to stack and Remove from stack,
+//    then Copy, Cut and Remove.
 //
 // Each control is blockr.ui's Button with an icon, whose label is its
 // tooltip. A button of a board action shows the board action's icon, or
