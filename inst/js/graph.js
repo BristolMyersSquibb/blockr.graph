@@ -1176,21 +1176,27 @@ function makeRoom(canvas, added, moved, gap) {
   };
   return pushing(canvas, roomNodes(canvas, split), push, gap);
 }
-function clearStacks(canvas, stacks, kept2, gap) {
+function clearAround(canvas, around, kept2, gap) {
   const nodes = roomNodes(canvas);
   const holds2 = (stack2) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
   const push = (node) => {
     const stack2 = asStack(node);
-    if (stack2 === null) return kept2.blocks.has(node.id) ? "none" : void 0;
-    if (stacks.has(stack2)) return "all";
+    if (stack2 === null) {
+      if (around.blocks.has(node.id)) return "all";
+      return kept2.blocks.has(node.id) ? "none" : void 0;
+    }
+    if (around.stacks.has(stack2)) return "all";
     return kept2.stacks.has(stack2) || holds2(stack2) ? "none" : void 0;
   };
-  const grown = nodes.filter((node) => push(node) === "all").map((node) => node.box);
-  const crowded = nodes.some((node) => push(node) === void 0 && grown.some((box) => overlaps(node.box, box, gap - LEAST)));
+  const fixed = nodes.filter((node) => push(node) === "all").map((node) => node.box);
+  const crowded = nodes.some((node) => push(node) === void 0 && fixed.some((box) => overlaps(node.box, box, gap - LEAST)));
   return crowded ? pushing(canvas, nodes, push, gap) : NO_CHANGES;
 }
-function clearEach(canvas, stacks, kept2, gap) {
-  return stacks.reduce((done, stack2) => merged(done, clearStacks(changed(canvas, done), /* @__PURE__ */ new Set([stack2]), kept2, gap)), NO_CHANGES);
+function clearEach(canvas, around, kept2, gap) {
+  return around.reduce((done, object2) => {
+    const one = "block" in object2 ? { blocks: /* @__PURE__ */ new Set([object2.block]), stacks: /* @__PURE__ */ new Set() } : { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set([object2.stack]) };
+    return merged(done, clearAround(changed(canvas, done), one, kept2, gap));
+  }, NO_CHANGES);
 }
 function pushing(canvas, nodes, push, gap) {
   const bodies = nodes.map((node) => bodyOf(node, push(node)));
@@ -1657,7 +1663,8 @@ function layOut(dagre, canvas, settings) {
   }
   const laid = { positions, points: points2 };
   const expanded = Object.entries(board.stacks).flatMap(([id, stack2]) => stack2.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []);
-  return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, gap));
+  const around = expanded.map((stack2) => ({ stack: stack2 }));
+  return merged(laid, clearEach(changed(canvas, laid), around, { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, gap));
 }
 function blockNode(block) {
   return `block:${block}`;
@@ -2016,15 +2023,18 @@ function afterStep(board, before, plugin) {
   const points2 = Object.fromEntries(Object.entries(entries).flatMap(([id, entry]) => entry !== null && isPoint(entry) ? [[id, entry]] : []));
   const canvas = changed(canvasOf(board, state), merged(placed2, { positions: {}, points: points2 }));
   const grown = prior === void 0 ? /* @__PURE__ */ new Set() : grownStacks(canvasOf(before, prior), canvas);
-  const intruded = intrudedStacks(canvas, {
+  const overlap = overlapped(canvas, {
     blocks: /* @__PURE__ */ new Set([...added.blocks, ...moved]),
     stacks: /* @__PURE__ */ new Set([...added.stacks, ...Object.keys(board.stacks).filter((id) => movedStack(prior, state, id))])
   });
   const switched = prior !== void 0 && prior.layout.stack_style !== state.layout.stack_style;
   const expanded = (id) => (board.stacks[id]?.blocks.length ?? 0) > 0 && !canvas.collapsed.has(id);
-  const around = Object.keys(board.stacks).filter((id) => grown.has(id) || intruded.stacks.has(id) || switched && expanded(id));
+  const around = [
+    ...Object.keys(board.stacks).filter((id) => grown.has(id) || overlap.around.stacks.has(id) || switched && expanded(id)).map((stack2) => ({ stack: stack2 })),
+    ...Object.keys(board.blocks).filter((id) => overlap.around.blocks.has(id)).map((block) => ({ block }))
+  ];
   const gap = gapOf(state.layout.spacing);
-  const cleared = around.length === 0 ? NO_CHANGES : clearEach(canvas, around, intruded.kept, gap);
+  const cleared = around.length === 0 ? NO_CHANGES : clearEach(canvas, around, overlap.kept, gap);
   const room = cleared === NO_CHANGES ? NO_CHANGES : snapChanges(canvas, cleared, state.layout);
   const changes = merged(placed2, room);
   const pushed = (ids, of) => [...ids].filter((id) => !of.has(id));
@@ -2075,8 +2085,8 @@ function reshaped(before, after, stack2) {
   }
   return false;
 }
-function intrudedStacks(canvas, kept2) {
-  if (kept2.blocks.size === 0 && kept2.stacks.size === 0) return { stacks: /* @__PURE__ */ new Set(), kept: kept2 };
+function overlapped(canvas, kept2) {
+  if (kept2.blocks.size === 0 && kept2.stacks.size === 0) return { around: { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, kept: kept2 };
   const { stacks } = canvas.board;
   const holds2 = (stack2) => (stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
   const nodes = canvasNodes(canvas).filter((node) => node.kind === "stack" || node.stack === null);
@@ -2088,15 +2098,24 @@ function intrudedStacks(canvas, kept2) {
     return outer === void 0 ? [] : [{ id, covers, outer, moved: holds2(id) }];
   });
   const lies = (boxes, stack2) => boxes.some((box) => overlaps(box, stack2.outer) && stack2.covers.some((cover) => overlaps(box, cover)));
-  const around = /* @__PURE__ */ new Set();
+  const around = { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() };
   const off = [];
   for (const stack2 of expanded) {
     for (const node of nodes) {
       if (!(stack2.moved || moves3(node)) || !lies([node.box], stack2)) continue;
-      around.add(stack2.id);
+      around.stacks.add(stack2.id);
       if (moves3(node)) off.push(node);
     }
-    if (stack2.moved && expanded.some((other) => other.id !== stack2.id && lies(other.covers, stack2))) around.add(stack2.id);
+    if (stack2.moved && expanded.some((other) => other.id !== stack2.id && lies(other.covers, stack2))) around.stacks.add(stack2.id);
+  }
+  for (const [i, j] of closePairs(nodes.map((node) => node.box), 0)) {
+    const [a, b] = [nodes[i], nodes[j]];
+    if (a === void 0 || b === void 0 || a.kind === "block" && b.kind === "block") continue;
+    if (moves3(a) === moves3(b) || !overlaps(a.box, b.box)) continue;
+    const [still, dropped] = moves3(a) ? [b, a] : [a, b];
+    if (still.kind === "block") around.blocks.add(still.id);
+    else around.stacks.add(still.id);
+    off.push(dropped);
   }
   const keeps = { blocks: new Set(kept2.blocks), stacks: new Set(kept2.stacks) };
   for (const node of off) {
@@ -2104,7 +2123,7 @@ function intrudedStacks(canvas, kept2) {
     else if (canvas.points[node.id] !== void 0) keeps.stacks.delete(node.id);
     else for (const block of stacks[node.id]?.blocks ?? []) keeps.blocks.delete(block);
   }
-  return { stacks: around, kept: keeps };
+  return { around, kept: keeps };
 }
 function within(inner, outer) {
   return Math.abs(inner.x - outer.x) + inner.w / 2 <= outer.w / 2 + LEAST2 && Math.abs(inner.y - outer.y) + inner.h / 2 <= outer.h / 2 + LEAST2;

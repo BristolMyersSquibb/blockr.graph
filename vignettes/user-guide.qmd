@@ -403,13 +403,15 @@ The stack that the step grew or formed stays where it is.
 The blocks and the stacks that lie in it, or within the spacing's gap of it, move off it, under either placement.
 A stack in the way moves as one, with all its blocks.
 
-A drag can leave a block or a stack in another stack.
+A drag can leave a block or a stack on another stack, or a stack on a block.
 The DAG then makes room in the same way:
 
 - A block that the user drops on a stack moves off it, to one gap beside it, and the stack stays where it is.
-  A collapsed stack and a stack that holds no block move off it in the same way.
-- A stack that the user drags over a block or another stack stays where the user drops it, and the block or the other stack moves off it.
-- A block or a stack that the user drops near a stack, outside it, stays where the user drops it.
+  This holds for the small box of a collapsed stack, or of a stack that holds no block, as for a stack that shows its blocks.
+- A collapsed stack, or a stack that holds no block, moves off what the user drops it on in the same way, a stack or a block.
+- Where the user drags a stack that shows its blocks over a block or another stack, the dragged stack stays where the user drops it, and the block or the other stack moves off it.
+- A block that the user drops on another block stays there.
+- A block or a stack that the user drops near another, outside it, stays where the user drops it.
 
 The drag and what moves to make room for it are one step, which Undo takes back together.
 

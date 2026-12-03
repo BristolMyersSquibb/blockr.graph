@@ -5,7 +5,7 @@ import type { Board, Delta } from "@blockr/core";
 import { id } from "@blockr/core/stubs";
 import { describe, expect, test } from "vitest";
 import { collapse, expand } from "../collapse/index.ts";
-import { boxOfBlock, canvasOf, coveredBoxes, distance, gapOf, overlaps, shownBox } from "../geometry/index.ts";
+import { boxOfBlock, canvasNodes, canvasOf, coveredBoxes, distance, gapOf, nodeChanges, overlaps, shownBox } from "../geometry/index.ts";
 import type { Box } from "../geometry/index.ts";
 import { layOut, loadDagre } from "../layout/index.ts";
 import { GRAPH, isPoint } from "../state/index.ts";
@@ -15,6 +15,7 @@ import type { BoardSpec } from "../testing/index.ts";
 import { afterStep, starting, update } from "./index.ts";
 
 const at = (x: number, y: number): Point => ({ x, y });
+const NONE = { x: 0, y: 0, w: 0, h: 0 };
 const path = (...segments: string[]) => `/plugins/${GRAPH.package}/${GRAPH.id}/${segments.join("/")}`;
 const none = { positions: {}, stacks: {} };
 
@@ -369,7 +370,7 @@ describe("making room around the stacks that a step grows or forms", () => {
   });
 });
 
-describe("making room where a step leaves a block or a stack in a stack that does not hold it", () => {
+describe("making room where a drag leaves a block or a stack on a stack, or a stack on a block", () => {
   const gap = gapOf("normal");
   const canvas = (board: Board) => canvasOf(board, stateOf(board));
 
@@ -471,6 +472,69 @@ describe("making room where a step leaves a block or a stack in a stack that doe
     const board = withState(before, { positions: { ...stateOf(before).positions, x: at(100, 60) } });
     expect(intruders(canvas(board))).toEqual([]);
     expect(intruders(canvas(board), gap)).toEqual([["block:x", "s"]]);
+    expect(afterStep(board, before, GRAPH)).toEqual([]);
+  });
+
+  // The board after a drag that drops the node of the block or the stack
+  // given with its middle on the point, its blocks moving with it.
+  const dropped = (board: Board, kind: "block" | "stack", id: string, to: Point): Board => {
+    const node = canvasNodes(canvas(board)).find((each) => each.kind === kind && each.id === id);
+    if (node === undefined) throw new Error(`no node of ${id}`);
+    const changes = nodeChanges(canvas(board), node, { ...node.box, ...to });
+    const state = stateOf(board);
+    return withState(board, { positions: { ...state.positions, ...changes.positions }, stacks: { ...state.stacks, ...changes.points } });
+  };
+
+  // A board where block x sits right of the stack s, which shows as a small
+  // box: collapsed, with the blocks a and b, or holding no block.
+  const small = (kind: "collapsed" | "empty"): Board => {
+    if (kind === "empty") return boardOf({ blocks: { x: "X" }, stacks: { s: [] }, state: { positions: { x: at(400, 60) }, stacks: { s: at(0, 60) } } });
+    const open = boardOf(beside);
+    return withState(open, folded(stateOf(open), collapse(open, stateOf(open), "s")));
+  };
+
+  // How far the box of block x lies from the small box of the stack s.
+  const apart = (board: Board) => distance(boxOfBlock(canvas(board), "x") ?? NONE, shownBox(canvas(board), "s") ?? NONE);
+
+  // The stacks that show as a small box.
+  const smallBoxes = [
+    { kind: "collapsed", what: "a collapsed stack" },
+    { kind: "empty", what: "a stack that holds no block" },
+  ] as const;
+
+  test.each(smallBoxes)("moves $what, which a drag drops on a block, off the block, one gap beside it", ({ kind }) => {
+    const before = small(kind);
+    const x = stateOf(before).positions.x ?? at(0, 0);
+    const board = dropped(before, "stack", "s", x);
+    expect(apart(board)).toBe(0);
+    const after = stepped(board, before);
+    expect(stateOf(after).positions.x).toEqual(x);
+    expect(apart(after)).toBeCloseTo(gap, 0);
+  });
+
+  test.each(smallBoxes)("moves a block that a drag drops on $what off the stack, one gap beside it", ({ kind }) => {
+    const before = small(kind);
+    const box = shownBox(canvas(before), "s") ?? NONE;
+    const board = dropped(before, "block", "x", box);
+    expect(apart(board)).toBe(0);
+    const after = stepped(board, before);
+    expect(shownBox(canvas(after), "s")).toEqual(box);
+    expect(apart(after)).toBeCloseTo(gap, 0);
+  });
+
+  test("moves a collapsed stack that a drag drops on a stack that holds no block off it", () => {
+    const open = boardOf({ ...beside, stacks: { s: ["a", "b"], e: [] }, state: { ...beside.state, stacks: { e: at(400, 300) } } });
+    const before = withState(open, folded(stateOf(open), collapse(open, stateOf(open), "s")));
+    const e = shownBox(canvas(before), "e") ?? NONE;
+    const board = dropped(before, "stack", "s", e);
+    const after = stepped(board, before);
+    expect(shownBox(canvas(after), "e")).toEqual(e);
+    expect(distance(shownBox(canvas(after), "s") ?? NONE, shownBox(canvas(after), "e") ?? NONE)).toBeCloseTo(gap, 0);
+  });
+
+  test("leaves a block that a drag drops on another block there", () => {
+    const before = boardOf({ blocks: { x: "X", y: "Y" }, state: { positions: { x: at(400, 60), y: at(0, 0) } } });
+    const board = dropped(before, "block", "x", at(0, 10));
     expect(afterStep(board, before, GRAPH)).toEqual([]);
   });
 

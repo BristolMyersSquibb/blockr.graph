@@ -99,7 +99,8 @@ export function layOut(dagre: Dagre, canvas: Canvas, settings: Settings): Change
   }
   const laid = { positions, points };
   const expanded = Object.entries(board.stacks).flatMap(([id, stack]) => (stack.blocks.length > 0 && !canvas.collapsed.has(id) ? [id] : []));
-  return merged(laid, clearEach(changed(canvas, laid), expanded, { blocks: new Set(), stacks: new Set() }, gap));
+  const around = expanded.map((stack) => ({ stack }));
+  return merged(laid, clearEach(changed(canvas, laid), around, { blocks: new Set(), stacks: new Set() }, gap));
 }
 
 // The ids of dagre's nodes, apart for blocks and stacks, since an id is
