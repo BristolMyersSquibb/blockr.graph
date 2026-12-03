@@ -190,7 +190,7 @@ A drag selects nothing, so moving a block does not show it in the frontend.
 A drag changes no stack.
 A block that the user drags out of its stack stays in the stack, which stretches to hold it.
 A block that the user drops on another stack stays out of that stack.
-Add to stack, in the block's menu, and Edit stack, in the stack's menu, change which stack holds a block.
+Add to stack, Move to stack and Remove from stack, in the block's menu, and Edit stack, in the stack's menu, change which stack holds a block.
 A drag is one step.
 
 The arrow keys move the selected blocks while one of them has the keyboard's focus, by 5 px a press, or 20 px with Shift.
@@ -231,6 +231,9 @@ In an app of blockr.core and blockr.graph alone, the menus offer these:
 | An input's handle | The menu of the link that feeds the input, or where no link does, Prepend block and Create link |
 | A selection of several | Create stack, Add to stack, Copy, Cut and Remove |
 | The empty canvas | Add block, Create link, Create stack, Layout and Paste |
+
+The menu of a block in a stack offers Move to stack and Remove from stack in place of Add to stack.
+So does the menu of a selection that holds a block in a stack.
 
 A right click on the block Head of the board of the first section opens its menu:
 
