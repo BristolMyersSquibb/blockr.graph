@@ -7,12 +7,17 @@
 //   then Paste and Layout.
 // - On the selection, while the user has selected something: a + that pops
 //   out Create stack and Add to stack, then Copy, Cut and Remove.
+//   Where a stack holds one of the selected blocks, core offers Move to stack
+//   and Remove from stack in place of Add to stack.
+//   The toolbar leaves both to the menus of a block and of the selection, so
+//   on such a selection the + pops out Create stack alone.
 //
 // The list names core's board actions by the roles that they play, so that a
 // board action that the app picks for a role takes its place, and the DAG's
-// own by their ids within blockr.graph. A + pops out board actions that share
-// an icon, the plus of core's that add, or that have none, as Add to stack, so
-// that no button needs an icon that tells apart a link from a stack.
+// own by their ids within blockr.graph.
+// A + pops out board actions that add, as its icon says: on the board, a
+// block, a link or a stack, and on the selection, the selected blocks to a
+// new stack or to one that the board holds.
 // A button shows its board action's icon, or the DAG's own where the board
 // action has none, as a board action that an app picks for a role may lack
 // one.

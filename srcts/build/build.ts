@@ -46,12 +46,18 @@
 //   serves it too. The build fails where such a file imports a package that
 //   package.json does not list in `dependencies`.
 // - The licenses of what the files in inst/js hold from other projects go
-//   into LICENSES beside them, as blockr.core's build writes its own, since
-//   no bundled file keeps its license. It has a line for each package from
-//   node_modules, with its version, its author where its package.json names
-//   one, and the files that hold its code. The text of a license follows the
-//   lines that share it. The build fails for a package without a license
-//   file, so that no code ships without its license.
+//   into LICENSES beside them, since no bundled file keeps its license.
+//   The build writes it with licenses() from `@blockr/ui/build`, as the build
+//   of blockr.ui writes its own.
+//   LICENSES lists the npm packages whose code each bundle of VENDORED holds,
+//   as bundledPackages() from the same entry gives them.
+//   A package counts for a file only where some of its code reached the file.
+//   So LICENSES leaves out a package whose code esbuild dropped as unused.
+//   It has a line for each package, with its version, its author where its
+//   package.json names one, and the files that hold its code.
+//   The text of a license follows the lines that share it.
+//   The build fails for a package without a license file, so that no code
+//   ships without its license.
 // - The build generates the JSON Schema of the DAG plugin's state from the
 //   type GraphState in srcts/state/types.ts, as core's build generates the
 //   schema of a block's state. It writes it beside the DAG's module, as
@@ -87,7 +93,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { preset } from "@blockr/core/build";
-import { staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
+import { bundledPackages, inputPackage, licenses, staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
+import type { BundledPackage } from "@blockr/ui/build";
 import * as esbuild from "esbuild";
 import { createGenerator } from "ts-json-schema-generator";
 
@@ -107,11 +114,13 @@ const VENDORED: readonly (readonly [string, string])[] = [
   ["xyflow", join("srcts", "flow", "vendor.css")],
 ];
 
-// A bundle of vendored parts: its file's name, and the metafile of the build,
-// which says what the file holds.
+// A bundle of vendored parts: its file's name, the metafile of the build,
+// which says what the file imports,
+// and the npm packages whose code the file holds.
 interface Vendored {
   readonly file: string;
   readonly metafile: esbuild.Metafile;
+  readonly packages: readonly BundledPackage[];
 }
 
 // The file that a module's directory starts from, index.ts or, where it draws
@@ -144,7 +153,7 @@ export async function build(root: string): Promise<string[]> {
   for (const [name, vendor] of VENDORED) {
     if (existsSync(join(root, vendor))) vendored.set(join(root, vendor), await vendorBundle(root, out, name, join(root, vendor)));
   }
-  const licensed = await licenses(root, out, new Map([...vendored.values()].map(({ file, metafile }) => [file, metafile])));
+  const licensed = await licenses(out, new Map([...vendored.values()].map(({ file, packages }) => [join(out, file), packages])));
 
   const options = {
     absWorkingDir: root,
@@ -193,7 +202,7 @@ export async function build(root: string): Promise<string[]> {
   return [
     ...written,
     ...[...vendored.values()].map(({ file }) => relative(root, join(out, file))),
-    ...(licensed === undefined ? [] : [licensed]),
+    ...(licensed === undefined ? [] : [relative(root, licensed)]),
     ...schemas,
     await preloadList(root, out, results.map((result) => result.metafile), vendored.values()),
   ].sort();
@@ -250,10 +259,10 @@ async function vendorBundle(root: string, out: string, name: string, vendor: str
     throw new Error("esbuild warned, as printed above");
   }
 
-  const packages = await vendorPackages(root);
+  const dependencies = await vendorPackages(root);
   const imported = result.metafile.inputs[relative(root, vendor)]?.imports ?? [];
-  const strays = [...new Set(imported.flatMap((entry) => packageOf(entry.path) ?? []))].filter(
-    (stray) => !packages.includes(stray),
+  const strays = [...new Set(imported.flatMap((entry) => inputPackage(entry.path) ?? []))].filter(
+    (stray) => !dependencies.includes(stray),
   );
   if (strays.length > 0) {
     throw new Error(
@@ -264,7 +273,9 @@ async function vendorBundle(root: string, out: string, name: string, vendor: str
   const text = result.outputFiles[0]?.text ?? "";
   const file = `${name}-${createHash("sha256").update(text).digest("hex").slice(0, 8)}.${css ? "css" : "js"}`;
   await writeFile(join(out, file), text);
-  return { file, metafile: result.metafile };
+  // The metafile names the build's one output after its entry, as vendor.js.
+  // Its npm packages are those of the file written here.
+  return { file, metafile: result.metafile, packages: [...bundledPackages(result.metafile, root).values()].flat() };
 }
 
 // The packages that the build bundles from other projects, by their names:
@@ -275,16 +286,6 @@ async function vendorPackages(root: string): Promise<string[]> {
     readonly dependencies?: Readonly<Record<string, string>>;
   };
   return Object.keys(manifest.dependencies ?? {});
-}
-
-// The npm package of a file in node_modules, as @dagrejs/dagre for
-// node_modules/@dagrejs/dagre/dist/dagre.esm.js, or undefined for a file from
-// elsewhere.
-function packageOf(path: string): string | undefined {
-  const at = path.lastIndexOf("node_modules/");
-  if (at === -1) return undefined;
-  const [first = "", second = ""] = path.slice(at + "node_modules/".length).split("/");
-  return first.startsWith("@") ? `${first}/${second}` : first;
 }
 
 // Leaves each import of a file of VENDORED, as the layout's dynamic import of
@@ -301,80 +302,6 @@ function vendoredImports(vendored: ReadonlyMap<string, Vendored>): esbuild.Plugi
       });
     },
   };
-}
-
-// The parts of a package's package.json that LICENSES names.
-interface Manifest {
-  readonly name: string;
-  readonly version: string;
-  readonly author?: string | { readonly name?: string };
-}
-
-// Writes the licenses of what the files in `out` hold from other projects
-// into `out`, as LICENSES, and gives its path from `root`, or undefined where
-// they hold nothing from other projects.
-// For each file, `held` gives the metafile of the build that wrote it, which
-// names the packages from node_modules whose code the file holds.
-async function licenses(root: string, out: string, held: ReadonlyMap<string, esbuild.Metafile>): Promise<string | undefined> {
-  const holders = new Map<string, string[]>();
-  for (const [file, metafile] of held) {
-    for (const dir of packageDirs(metafile)) holders.set(dir, [...(holders.get(dir) ?? []), file]);
-  }
-  if (holders.size === 0) return undefined;
-
-  const entries = await Promise.all(
-    [...holders].map(async ([dir, files]) => {
-      const where = listing(files.sort());
-      const manifest = JSON.parse(await readFile(join(root, dir, "package.json"), "utf8")) as Manifest;
-      const texts = await licenseTexts(join(root, dir));
-      if (texts.length === 0) {
-        throw new Error(`The code of ${manifest.name} in ${where} comes with no license: its directory in node_modules holds no license file.`);
-      }
-      const author = authorName(manifest);
-      return { line: `${manifest.name} ${manifest.version}${author === undefined ? "" : `, by ${author}`}, in ${where}`, text: texts.join("\n\n") };
-    }),
-  );
-
-  // Each license once, after the lines of the packages that share it, in the
-  // order of the packages' names.
-  const byLicense = new Map<string, string[]>();
-  for (const { line, text } of entries.sort((a, b) => (a.line < b.line ? -1 : 1))) {
-    byLicense.set(text, [...(byLicense.get(text) ?? []), line]);
-  }
-  const file = join(out, "LICENSES");
-  await writeFile(file, [...byLicense].map(([text, lines]) => `${lines.join("\n")}\n\n${text}\n`).join(`\n${"-".repeat(78)}\n\n`));
-  return relative(root, file);
-}
-
-// The directory of each package from node_modules whose code the build that
-// gave the metafile bundled, from the root of the package.
-function packageDirs(metafile: esbuild.Metafile): Set<string> {
-  return new Set(
-    Object.keys(metafile.inputs).flatMap((input) => {
-      const dir = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(input)?.[1];
-      return dir === undefined ? [] : [dir];
-    }),
-  );
-}
-
-// The text of each license file in a package's directory, such as LICENSE or
-// LICENSE.md, or none where the directory holds none.
-async function licenseTexts(dir: string): Promise<string[]> {
-  if (!existsSync(dir)) return [];
-  const files = (await readdir(dir)).filter((file) => /^(licen[cs]e|copying)/i.test(file)).sort();
-  return Promise.all(files.map(async (file) => (await readFile(join(dir, file), "utf8")).replace(/\r\n/g, "\n").trimEnd()));
-}
-
-// The author that a package's package.json names, without an email or a URL.
-function authorName(manifest: Manifest): string | undefined {
-  const name = typeof manifest.author === "string" ? manifest.author.replace(/\s*[<(].*$/, "") : manifest.author?.name;
-  return name === undefined || name === "" ? undefined : name;
-}
-
-// The items as a list in prose, as "a, b and c".
-function listing(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 }
 
 // Writes the JSON Schema of the DAG plugin's state, from the type GraphState
