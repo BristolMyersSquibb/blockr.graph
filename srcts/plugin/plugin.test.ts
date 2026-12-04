@@ -348,7 +348,12 @@ describe("making room around the stacks that a step grows or forms", () => {
     expect(afterStep(open, closed, GRAPH)).toEqual([]);
   });
 
-  test("changes nothing after a step that lays the board out again, which keeps the gap from every stack's box", async () => {
+  // Vitest fails a test that runs past 5 s, its default timeout.
+  // This test takes about 2 s, and a busy machine can make it take three
+  // times as long
+  // (https://github.com/BristolMyersSquibb/blockr.graph/issues/58).
+  // So it gets 20 s.
+  test("changes nothing after a step that lays the board out again, which keeps the gap from every stack's box", { timeout: 20_000 }, async () => {
     const dagre = await loadDagre();
     for (const direction of ["TB", "LR"] as const) {
       for (const stack_style of ["bubble", "hull", "box"] as const) {
