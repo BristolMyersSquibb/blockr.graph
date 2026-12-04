@@ -532,8 +532,8 @@
 
 /*
  * The panel of advanced actions, docked below the canvas, as wide as the
- * DAG's element, with its title, its pin and its close button above the
- * advanced action, which scrolls within the panel. It takes at most half of
+ * DAG's element, with its title and its close button above the advanced
+ * action, which scrolls within the panel. It takes at most half of
  * the element's height, and the stage the rest (../../ui/panel-place.ts). The
  * advanced action keeps the width of a form, however wide the element is.
  * The panel takes the colours of popover, as the toolbar does.

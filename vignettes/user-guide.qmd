@@ -255,11 +255,6 @@ The DAG shows such a form in a panel below its canvas.
 The canvas shrinks above the panel, and pans where the panel would hide the block, link or stack that the form is about.
 The panel closes once the form is done, or as the user presses its Close button or Escape.
 
-The panel's Pin button keeps the panel open once the form is done.
-A pinned panel follows the selection.
-So as the user selects another block, a pinned Edit inputs shows the inputs of that block.
-A pinned Append block moves on to the block that it appended, so that the user can append a chain of blocks.
-
 Where the DAG is narrower than 420 px, or lower than 400 px, the frontend shows the form in its own place instead, as the dock does in its sidebar.
 
 ### The toolbar
@@ -332,7 +327,7 @@ They never act while the user types in a field, the fields of the DAG's own pane
 | The arrow keys | Move the selected blocks while one of them has the focus, by 5 px, or 20 px with Shift |
 | Tab | Moves the focus to the next block |
 | Enter or Space | Selects the block that has the focus |
-| Escape | Closes the panel of a form, unless it is pinned, and takes the block that has the focus out of the selection |
+| Escape | Closes the panel of a form, and takes the block that has the focus out of the selection |
 
 The DAG binds no key for Undo and Redo, which are the frontend's.
 

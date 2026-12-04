@@ -281,7 +281,7 @@ Each argument of an entry or an item of blockr.dag has this place in a board act
 | The `condition` of an entry | Its `on`, the kinds of object whose menus offer it, and its `offers()`, which decides for each object |
 | The `action` of an entry or an item, which changes the board in R | Its `run()`, which returns the commands that change the board, or its quick or advanced action, which asks the user first |
 | The `js` of an entry or an item, which runs in the browser and sends an input to R | Nothing, since core runs the board action in the browser |
-| The `retarget` of an entry, with which a pinned panel of the dock's sidebar follows the selection | Nothing, since a pinned place of an advanced action follows the selection, as the dock's sidebar does |
+| The `retarget` of an entry, with which a pinned panel of the dock's sidebar follows the selection | Nothing, since no place of an advanced action follows the selection |
 
 The DAG's own entries and items carry over.
 Its menus offer core's board actions, such as Add block, Create link and Remove block, and the DAG's own, Copy, Cut, Paste and Layout.
