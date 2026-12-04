@@ -40,7 +40,12 @@ const layouts: Layout[] = (["TB", "LR"] as const).flatMap((direction) =>
   })),
 );
 
-describe.each(layouts)("collapsing and expanding stacks laid out $direction, drawn as a $stack_style", (layout) => {
+// Vitest fails a test that runs past 5 s, its default timeout.
+// The slowest tests of this block take about 2 s, and a busy machine can
+// make them take three times as long
+// (https://github.com/BristolMyersSquibb/blockr.graph/issues/58).
+// So each test of the block gets 20 s.
+describe.each(layouts)("collapsing and expanding stacks laid out $direction, drawn as a $stack_style", { timeout: 20_000 }, (layout) => {
   const gap = gapOf(layout.spacing);
 
   test.each(["small", "square", "wide", "deep"] as const)("on a %s board, each stack in turn", (shape) => {
