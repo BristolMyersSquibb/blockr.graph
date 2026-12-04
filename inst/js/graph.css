@@ -331,6 +331,15 @@
   color: var(--bk-color-muted-foreground);
   font-size: 13px;
 }
+.blockr-graph-outline {
+  grid-template-columns: minmax(0, 1fr);
+}
+.blockr-graph-outline-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .blockr-graph .blockr-graph-separator {
   width: 20px;
   margin: 3px auto;

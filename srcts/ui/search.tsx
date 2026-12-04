@@ -19,7 +19,7 @@
 
 import type { BoardObject } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
-import { SearchField, Tree, TreeItem } from "@blockr/ui";
+import { SearchField, Tree, TreeItem, TreeItemContent } from "@blockr/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { useReactFlow } from "../flow/index.ts";
@@ -97,11 +97,22 @@ export function SearchPanel({ onClose }: { onClose: () => void }): ReactElement 
           <p className="blockr-graph-search-none">No block or stack matches.</p>
         ) : (
           <Tree aria-label="Matches" className="blockr-graph-outline" onAction={(key) => void pick(String(key))}>
-            {found.stacks.map(({ stack, name, blocks }) => (
-              <TreeItem key={stackNode(stack)} id={stackNode(stack)} title={`${name} (${String(blocks.length)})`} />
-            ))}
+            {found.stacks.map(({ stack, name, blocks }) => {
+              const text = `${name} (${String(blocks.length)})`;
+              return (
+                <TreeItem key={stackNode(stack)} id={stackNode(stack)} textValue={text}>
+                  <TreeItemContent>
+                    <span className="blockr-graph-outline-name">{text}</span>
+                  </TreeItemContent>
+                </TreeItem>
+              );
+            })}
             {found.blocks.map(({ block, name }) => (
-              <TreeItem key={blockNode(block)} id={blockNode(block)} title={name} />
+              <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={name}>
+                <TreeItemContent>
+                  <span className="blockr-graph-outline-name">{name}</span>
+                </TreeItemContent>
+              </TreeItem>
             ))}
           </Tree>
         )
@@ -118,15 +129,29 @@ export function SearchPanel({ onClose }: { onClose: () => void }): ReactElement 
               onExpandedChange={setExpanded}
               onAction={(key) => void pick(String(key))}
             >
-              {outline.stacks.map(({ stack, name, blocks }) => (
-                <TreeItem key={stackNode(stack)} id={stackNode(stack)} title={`${name} (${String(blocks.length)})`}>
-                  {blocks.map(({ block, name: title }) => (
-                    <TreeItem key={blockNode(block)} id={blockNode(block)} title={title} />
-                  ))}
-                </TreeItem>
-              ))}
+              {outline.stacks.map(({ stack, name, blocks }) => {
+                const text = `${name} (${String(blocks.length)})`;
+                return (
+                  <TreeItem key={stackNode(stack)} id={stackNode(stack)} textValue={text}>
+                    <TreeItemContent>
+                      <span className="blockr-graph-outline-name">{text}</span>
+                    </TreeItemContent>
+                    {blocks.map(({ block, name: title }) => (
+                      <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={title}>
+                        <TreeItemContent>
+                          <span className="blockr-graph-outline-name">{title}</span>
+                        </TreeItemContent>
+                      </TreeItem>
+                    ))}
+                  </TreeItem>
+                );
+              })}
               {outline.loose.map(({ block, name }) => (
-                <TreeItem key={blockNode(block)} id={blockNode(block)} title={name} />
+                <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={name}>
+                  <TreeItemContent>
+                    <span className="blockr-graph-outline-name">{name}</span>
+                  </TreeItemContent>
+                </TreeItem>
               ))}
             </Tree>
           )}

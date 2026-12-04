@@ -493,6 +493,25 @@
 }
 
 /*
+ * The trees of the panel, of the matches and of the outline.
+ * A row shows the name of its block or stack on one line.
+ * A name too long for the row ends in an ellipsis.
+ * Each tree keeps its column as wide as the tree.
+ * Otherwise the column grows to fit the longest name, and the tree scrolls
+ * sideways.
+ */
+.blockr-graph-outline {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.blockr-graph-outline-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
  * The toolbar's buttons of board actions, after a line below the DAG's own
  * controls: each with the board action's icon, which core and the packages
  * give as SVG markup, or with the DAG's own where it has none.
