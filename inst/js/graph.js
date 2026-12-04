@@ -1163,13 +1163,13 @@ function clearBox(canvas, stack2, gap) {
   return changesOf(canvas, nodes, project(bodies, bodies, gap, canvas.style));
 }
 function makeRoom(canvas, added, moved, gap) {
-  const holds2 = (stack2, of) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => of.has(block));
-  const split = new Set(Object.keys(canvas.board.stacks).filter((stack2) => !canvas.collapsed.has(stack2) && holds2(stack2, added.blocks)));
+  const holds = (stack2, of) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => of.has(block));
+  const split = new Set(Object.keys(canvas.board.stacks).filter((stack2) => !canvas.collapsed.has(stack2) && holds(stack2, added.blocks)));
   const push = (node) => {
     const stack2 = asStack(node);
     if (stack2 !== null) {
-      if (added.stacks.has(stack2) || holds2(stack2, added.blocks)) return "all";
-      return holds2(stack2, moved) ? "none" : void 0;
+      if (added.stacks.has(stack2) || holds(stack2, added.blocks)) return "all";
+      return holds(stack2, moved) ? "none" : void 0;
     }
     if (added.blocks.has(node.id)) return "all";
     return moved.has(node.id) ? "none" : void 0;
@@ -1178,7 +1178,7 @@ function makeRoom(canvas, added, moved, gap) {
 }
 function clearAround(canvas, around, kept2, gap) {
   const nodes = roomNodes(canvas);
-  const holds2 = (stack2) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
+  const holds = (stack2) => (canvas.board.stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
   const push = (node) => {
     const stack2 = asStack(node);
     if (stack2 === null) {
@@ -1186,7 +1186,7 @@ function clearAround(canvas, around, kept2, gap) {
       return kept2.blocks.has(node.id) ? "none" : void 0;
     }
     if (around.stacks.has(stack2)) return "all";
-    return kept2.stacks.has(stack2) || holds2(stack2) ? "none" : void 0;
+    return kept2.stacks.has(stack2) || holds(stack2) ? "none" : void 0;
   };
   const fixed = nodes.filter((node) => push(node) === "all").map((node) => node.box);
   const crowded = nodes.some((node) => push(node) === void 0 && fixed.some((box) => overlaps(node.box, box, gap - LEAST)));
@@ -2088,14 +2088,14 @@ function reshaped(before, after, stack2) {
 function overlapped(canvas, kept2) {
   if (kept2.blocks.size === 0 && kept2.stacks.size === 0) return { around: { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() }, kept: kept2 };
   const { stacks } = canvas.board;
-  const holds2 = (stack2) => (stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
+  const holds = (stack2) => (stacks[stack2]?.blocks ?? []).some((block) => kept2.blocks.has(block));
   const nodes = canvasNodes(canvas).filter((node) => node.kind === "stack" || node.stack === null);
-  const moves3 = (node) => node.kind === "block" ? kept2.blocks.has(node.id) : canvas.points[node.id] === void 0 ? holds2(node.id) : kept2.stacks.has(node.id);
+  const moves3 = (node) => node.kind === "block" ? kept2.blocks.has(node.id) : canvas.points[node.id] === void 0 ? holds(node.id) : kept2.stacks.has(node.id);
   const expanded = Object.keys(stacks).flatMap((id) => {
     if (canvas.collapsed.has(id) || canvas.points[id] !== void 0) return [];
     const covers = coveredBoxes(canvas, id);
     const outer = bounds(covers);
-    return outer === void 0 ? [] : [{ id, covers, outer, moved: holds2(id) }];
+    return outer === void 0 ? [] : [{ id, covers, outer, moved: holds(id) }];
   });
   const lies = (boxes, stack2) => boxes.some((box) => overlaps(box, stack2.outer) && stack2.covers.some((cover) => overlaps(box, cover)));
   const around = { blocks: /* @__PURE__ */ new Set(), stacks: /* @__PURE__ */ new Set() };
@@ -2173,9 +2173,9 @@ function fitted(board, state, plugin) {
     } else if (stack2.blocks.length === 0) {
       dropped.push(`the collapse of the stack "${id}", which holds no block`);
     } else {
-      const moved = (part, holds2, kind) => Object.fromEntries(
+      const moved = (part, holds, kind) => Object.fromEntries(
         Object.entries(entry.moved[part]).filter(([other]) => {
-          if (holds2(other)) return true;
+          if (holds(other)) return true;
           drop(at(plugin, "stacks", id, "moved", part, other), `what the collapse of the stack "${id}" moved of the ${kind} "${other}", which the board lacks`);
           return false;
         })
@@ -3435,7 +3435,7 @@ function keyAction(pressed, selection, text) {
 }
 
 // srcts/ui/panel.tsx
-import { Button as Button2, ToggleButton } from "@blockr/ui";
+import { Button as Button2 } from "@blockr/ui";
 import { useCallback as useCallback2, useEffect as useEffect3, useLayoutEffect, useMemo as useMemo3, useRef as useRef3, useState as useState2 } from "react";
 
 // srcts/ui/panel-place.ts
@@ -3456,8 +3456,6 @@ import { jsx as jsx5, jsxs as jsxs4 } from "react/jsx-runtime";
 function usePanel({ core, element, stage, pan }) {
   const [shown, setShown] = useState2(null);
   const shownRef = useRef3(null);
-  const [pinned, setPinned] = useState2(false);
-  const pinnedRef = useRef3(false);
   const section = useRef3(null);
   const parts = useRef3({ core, element, stage, pan });
   useEffect3(() => {
@@ -3470,68 +3468,35 @@ function usePanel({ core, element, stage, pan }) {
     }
     shownRef.current = next;
     setShown(next);
-    if (next === null) {
-      pinnedRef.current = false;
-      setPinned(false);
-    }
   }, []);
   const reveal = useCallback2(() => {
-    const current = shownRef.current;
+    const target = shownRef.current?.args.target;
     const { core: api2, element: frameOf, stage: stageOf, pan: by } = parts.current;
     const [frame, canvas] = [frameOf(), stageOf()];
-    if (current === null || frame === null || canvas === null || "board" in current.target) return;
-    const box = objectBox(frame, api2.store.board(), current.target);
+    if (target === void 0 || frame === null || canvas === null || "board" in target) return;
+    const box = objectBox(frame, api2.store.board(), target);
     const y = box === void 0 ? 0 : revealPan(box, canvas.getBoundingClientRect().height);
     if (y !== 0) by({ x: 0, y });
   }, []);
   useLayoutEffect(() => {
     if (shown !== null) reveal();
   }, [shown, reveal]);
-  const mountOn = useCallback2(
-    (current, target) => {
-      show({ ...current, target, mounts: current.mounts + 1, focus: false });
+  const place = useMemo3(
+    () => (args) => {
+      show({ args, mounts: (shownRef.current?.mounts ?? 0) + 1 });
+      return () => {
+        if (shownRef.current?.args === args) show(null);
+      };
     },
     [show]
   );
-  const place = useMemo3(
-    () => (args) => {
-      show({ args, target: args.target, mounts: (shownRef.current?.mounts ?? 0) + 1, focus: true });
-      return (deltas) => {
-        const current = shownRef.current;
-        if (current?.args !== args) return;
-        const { core: api2 } = parts.current;
-        if (!pinnedRef.current) {
-          show(null);
-          return;
-        }
-        const next = addedTarget(api2, args.id, deltas) ?? current.target;
-        if (!holds(api2.store.board(), next)) show(null);
-        else mountOn(current, next);
-      };
-    },
-    [mountOn, show]
-  );
   const close = useCallback2(() => {
     const current = shownRef.current;
-    if (current === null) return;
+    if (current === null) return false;
     current.args.close();
     show(null);
-  }, [show]);
-  const dismiss = useCallback2(() => {
-    if (shownRef.current === null || pinnedRef.current) return false;
-    close();
     return true;
-  }, [close]);
-  useEffect3(
-    () => core.selection.subscribe((objects) => {
-      const current = shownRef.current;
-      const [only] = objects;
-      if (current === null || !pinnedRef.current || objects.length !== 1 || only === void 0) return;
-      if (sameTarget(only, current.target) || !offers(core, only, current.args.id)) return;
-      mountOn(current, only);
-    }),
-    [core, mountOn]
-  );
+  }, [show]);
   const advanced = useCallback2(
     (target) => {
       const el = element();
@@ -3540,31 +3505,16 @@ function usePanel({ core, element, stage, pan }) {
     },
     [core, element, place]
   );
-  const view = shown === null ? null : /* @__PURE__ */ jsx5(
-    PanelView,
-    {
-      section,
-      shown,
-      pinned,
-      onPin: (next) => {
-        pinnedRef.current = next;
-        setPinned(next);
-      },
-      onClose: close,
-      onResize: reveal
-    }
-  );
-  return { advanced, dismiss, view };
+  const view = shown === null ? null : /* @__PURE__ */ jsx5(PanelView, { section, shown, onClose: close, onResize: reveal });
+  return { advanced, close, view };
 }
 function PanelView({
   section,
   shown,
-  pinned,
-  onPin,
   onClose,
   onResize
 }) {
-  const { args, target, mounts, focus } = shown;
+  const { args, mounts } = shown;
   useLayoutEffect(() => {
     const el = section.current;
     if (el === null) return;
@@ -3578,14 +3528,14 @@ function PanelView({
   }, [section, onResize]);
   useEffect3(() => {
     const el = section.current;
-    if (!focus || el === null) return;
+    if (el === null) return;
     const frame = requestAnimationFrame(() => {
       if (!el.contains(el.ownerDocument.activeElement)) el.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [section, focus, mounts]);
+  }, [section, mounts]);
   return /* @__PURE__ */ jsxs4(
     "section",
     {
@@ -3601,15 +3551,14 @@ function PanelView({
       children: [
         /* @__PURE__ */ jsxs4("header", { className: "blockr-graph-panel-header", children: [
           /* @__PURE__ */ jsx5("h2", { className: "blockr-graph-panel-title", children: args.title }),
-          /* @__PURE__ */ jsx5(ToggleButton, { className: "blockr-graph-panel-control", "aria-label": "Pin", isSelected: pinned, onChange: onPin, children: /* @__PURE__ */ jsx5("svg", { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": "true", className: "blockr-graph-icon", children: /* @__PURE__ */ jsx5("path", { d: "M6 2.5 H10 M7 2.5 V6.5 L5 9 H11 L9 6.5 V2.5 M8 9 V13.5" }) }) }),
           /* @__PURE__ */ jsx5(Button2, { variant: "quiet", className: "blockr-graph-panel-control", "aria-label": "Close", onPress: onClose, children: /* @__PURE__ */ jsx5("svg", { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": "true", className: "blockr-graph-icon", children: /* @__PURE__ */ jsx5("path", { d: "M4 4 L12 12 M12 4 L4 12" }) }) })
         ] }),
-        /* @__PURE__ */ jsx5(PanelBody, { args, target }, mounts)
+        /* @__PURE__ */ jsx5(PanelBody, { args }, mounts)
       ]
     }
   );
 }
-function PanelBody({ args, target }) {
+function PanelBody({ args }) {
   const body = useRef3(null);
   useLayoutEffect(() => {
     const el = body.current;
@@ -3617,7 +3566,7 @@ function PanelBody({ args, target }) {
     let unmount;
     let gone = false;
     queueMicrotask(() => {
-      if (!gone) unmount = args.mount(el, target);
+      if (!gone) unmount = args.mount(el);
     });
     return () => {
       gone = true;
@@ -3625,7 +3574,7 @@ function PanelBody({ args, target }) {
         unmount?.();
       });
     };
-  }, [args, target]);
+  }, [args]);
   return /* @__PURE__ */ jsx5("div", { ref: body, className: "blockr-graph-panel-body" });
 }
 function objectBox(el, board, target) {
@@ -3657,32 +3606,6 @@ function drawnOf(el, object2, stacks) {
   if (found !== null || !("block" in object2)) return found;
   const stack2 = stacks.get(object2.block);
   return stack2 === void 0 ? null : el.querySelector(`.react-flow__node[data-id="${CSS.escape(stackNode2(stack2))}"]`);
-}
-function addedTarget(core, action, deltas) {
-  if (deltas === void 0) return void 0;
-  const added = deltas.flatMap((delta) => [
-    ...Object.keys(delta.blocks?.add ?? {}).map((block) => ({ block })),
-    ...Object.keys(delta.links?.add ?? {}).map((link) => ({ link })),
-    ...Object.keys(delta.stacks?.add ?? {}).map((stack2) => ({ stack: stack2 }))
-  ]);
-  const offered = added.filter((object2) => offers(core, object2, action));
-  return offered.length === 1 ? offered[0] : void 0;
-}
-function offers(core, target, action) {
-  return core.boardActions.on(target).some((each) => core.id(each.package, each.id) === action);
-}
-function holds(board, target) {
-  if ("board" in target) return true;
-  const objects = "selection" in target ? target.selection : [target];
-  return objects.every((object2) => {
-    if ("block" in object2) return Object.hasOwn(board.blocks, object2.block);
-    if ("link" in object2) return Object.hasOwn(board.links, object2.link);
-    if ("stack" in object2) return Object.hasOwn(board.stacks, object2.stack);
-    return true;
-  });
-}
-function sameTarget(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 // srcts/ui/paste.ts
@@ -3722,11 +3645,11 @@ function outlineOf(board) {
 }
 function matching(outline, query) {
   const wanted = query.trim().toLowerCase();
-  const holds2 = (name, id) => name.toLowerCase().includes(wanted) || id.toLowerCase().includes(wanted);
+  const holds = (name, id) => name.toLowerCase().includes(wanted) || id.toLowerCase().includes(wanted);
   const blocks = [...outline.stacks.flatMap((stack2) => stack2.blocks), ...outline.loose];
   return {
-    stacks: outline.stacks.filter((stack2) => holds2(stack2.name, stack2.stack)),
-    blocks: blocks.filter((block) => holds2(block.name, block.block))
+    stacks: outline.stacks.filter((stack2) => holds(stack2.name, stack2.stack)),
+    blocks: blocks.filter((block) => holds(block.name, block.block))
   };
 }
 
@@ -3769,7 +3692,7 @@ function SearchPanel({ onClose }) {
     }
     const now = core.store.board();
     const centre = centreOf(canvasOf(now, graphState(now, plugin) ?? defaultState), key);
-    if (centre !== void 0) await flow.setCenter(centre.x, centre.y, { zoom: flow.getZoom(), duration: DURATION2 });
+    if (centre !== void 0) void flow.setCenter(centre.x, centre.y, { zoom: flow.getZoom(), duration: DURATION2 });
     const picked = [object2];
     core.selection.set(picked);
     if ("block" in object2) core.show({ block: object2.block }).catch(() => void 0);
@@ -4114,7 +4037,7 @@ function GraphFrame({ core, plugin }) {
       },
       onKeyDown: (event) => {
         if (event.defaultPrevented) return;
-        if (event.key === "Escape" && panel.dismiss()) {
+        if (event.key === "Escape" && panel.close()) {
           event.preventDefault();
           return;
         }

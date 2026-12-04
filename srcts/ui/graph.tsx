@@ -220,7 +220,7 @@ function GraphFrame({ core, plugin }: { core: CoreApi; plugin: PluginClassId }):
         }}
         onKeyDown={(event) => {
           if (event.defaultPrevented) return;
-          if (event.key === "Escape" && panel.dismiss()) {
+          if (event.key === "Escape" && panel.close()) {
             event.preventDefault();
             return;
           }

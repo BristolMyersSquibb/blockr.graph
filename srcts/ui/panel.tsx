@@ -20,30 +20,14 @@
 // that call no `advanced`, and the frontend shows the advanced action in its
 // own place.
 //
-// The user may pin the panel. A pinned panel stays open once done() ends its
-// advanced action, and has core mount it again, by the rules of the dock's
-// pinned sidebar
-// (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#places-besides-the-panel):
-//
-// 1. Once done() has run a batch, the panel mounts the advanced action on the
-//    one board object that the batch added for which a menu offers the board
-//    action, so that a pinned Append block moves on to the block that it
-//    appended, and otherwise on the same target.
-// 2. As core.selection comes to hold one board object for which a menu offers
-//    the board action, the panel mounts the advanced action on that object,
-//    so that a pinned Edit inputs follows the blocks that the user selects.
-// 3. Otherwise a selection changes nothing.
-//
-// The panel takes the keyboard's focus as it opens, though not as a pinned
-// panel mounts its advanced action again, and gives the focus back to the
-// DAG's element as it closes with the focus in it.
-// The panel closes as the user closes it, by its button or Escape, and as its
-// advanced action ends while the panel is not pinned. Escape on the canvas
-// closes it as well, unless it is pinned. A pinned panel closes as well once
-// what its advanced action is about leaves the board.
+// The panel takes the keyboard's focus as it opens, and gives the focus back
+// to the DAG's element as it closes with the focus in it.
+// The panel closes as its advanced action ends, and as the user closes it, by
+// its button or Escape.
+// Escape on the canvas closes it as well.
 
-import type { BlockId, Board, BoardActionId, BoardObject, CoreApi, Delta, FrontendModule, Target } from "@blockr/core";
-import { Button, ToggleButton } from "@blockr/ui";
+import type { BlockId, Board, BoardObject, CoreApi, FrontendModule, Target } from "@blockr/core";
+import { Button } from "@blockr/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, RefObject } from "react";
 import { stackOf } from "../geometry/index.ts";
@@ -55,16 +39,12 @@ import type { Rect } from "./panel-place.ts";
 type Place = NonNullable<FrontendModule["advanced"]>;
 type PlaceArgs = Parameters<Place>[0];
 
-// The advanced action that the panel shows: what core handed the panel, the
-// target that the panel mounts it on now, how many mounts the panel has made
-// since it opened, so that each mount takes an element of its own, and
-// whether the panel takes the focus as it shows the mount, as it does as it
-// opens.
+// The advanced action that the panel shows: what core handed the panel, and
+// how many mounts the panel has made since it opened, so that each mount
+// takes an element of its own.
 interface Shown {
   readonly args: PlaceArgs;
-  readonly target: Target;
   readonly mounts: number;
-  readonly focus: boolean;
 }
 
 export interface PanelParts {
@@ -82,9 +62,9 @@ export interface Panel {
   // undefined where the element has no room for the panel below the canvas,
   // or the DAG draws nothing of the target.
   readonly advanced: (target: Target) => Place | undefined;
-  // Closes the panel unless it is pinned, as Escape on the canvas does, and
-  // says whether it closed it.
-  readonly dismiss: () => boolean;
+  // Closes the panel, as Escape on the canvas does, and says whether it was
+  // open.
+  readonly close: () => boolean;
   // The panel, while it shows an advanced action.
   readonly view: ReactElement | null;
 }
@@ -92,8 +72,6 @@ export interface Panel {
 export function usePanel({ core, element, stage, pan }: PanelParts): Panel {
   const [shown, setShown] = useState<Shown | null>(null);
   const shownRef = useRef<Shown | null>(null);
-  const [pinned, setPinned] = useState(false);
-  const pinnedRef = useRef(false);
   const section = useRef<HTMLElement>(null);
   const parts = useRef({ core, element, stage, pan });
   useEffect(() => {
@@ -107,20 +85,16 @@ export function usePanel({ core, element, stage, pan }: PanelParts): Panel {
     }
     shownRef.current = next;
     setShown(next);
-    if (next === null) {
-      pinnedRef.current = false;
-      setPinned(false);
-    }
   }, []);
 
   // Pans the canvas so that the object of the target that the panel shows
   // lies within the canvas above the panel.
   const reveal = useCallback(() => {
-    const current = shownRef.current;
+    const target = shownRef.current?.args.target;
     const { core: api, element: frameOf, stage: stageOf, pan: by } = parts.current;
     const [frame, canvas] = [frameOf(), stageOf()];
-    if (current === null || frame === null || canvas === null || "board" in current.target) return;
-    const box = objectBox(frame, api.store.board(), current.target);
+    if (target === undefined || frame === null || canvas === null || "board" in target) return;
+    const box = objectBox(frame, api.store.board(), target);
     const y = box === undefined ? 0 : revealPan(box, canvas.getBoundingClientRect().height);
     if (y !== 0) by({ x: 0, y });
   }, []);
@@ -128,60 +102,26 @@ export function usePanel({ core, element, stage, pan }: PanelParts): Panel {
     if (shown !== null) reveal();
   }, [shown, reveal]);
 
-  // Mounts the advanced action afresh on the target.
-  const mountOn = useCallback(
-    (current: Shown, target: Target) => {
-      show({ ...current, target, mounts: current.mounts + 1, focus: false });
+  // The place that the DAG hands core, the same function for every call.
+  // The panel closes once core ends the advanced action that it shows, but
+  // not once core ends one that the panel no longer shows.
+  const place = useMemo<Place>(
+    () => (args) => {
+      show({ args, mounts: (shownRef.current?.mounts ?? 0) + 1 });
+      return () => {
+        if (shownRef.current?.args === args) show(null);
+      };
     },
     [show],
   );
 
-  // The place that the DAG hands core, the same function for every call.
-  const place = useMemo<Place>(
-    () => (args) => {
-      show({ args, target: args.target, mounts: (shownRef.current?.mounts ?? 0) + 1, focus: true });
-      return (deltas?: readonly Delta[]) => {
-        const current = shownRef.current;
-        if (current?.args !== args) return;
-        const { core: api } = parts.current;
-        if (!pinnedRef.current) {
-          show(null);
-          return;
-        }
-        const next = addedTarget(api, args.id, deltas) ?? current.target;
-        if (!holds(api.store.board(), next)) show(null);
-        else mountOn(current, next);
-      };
-    },
-    [mountOn, show],
-  );
-
   const close = useCallback(() => {
     const current = shownRef.current;
-    if (current === null) return;
+    if (current === null) return false;
     current.args.close();
     show(null);
-  }, [show]);
-
-  const dismiss = useCallback(() => {
-    if (shownRef.current === null || pinnedRef.current) return false;
-    close();
     return true;
-  }, [close]);
-
-  // A pinned panel follows the selection to one board object for which a
-  // menu offers its board action.
-  useEffect(
-    () =>
-      core.selection.subscribe((objects) => {
-        const current = shownRef.current;
-        const [only] = objects;
-        if (current === null || !pinnedRef.current || objects.length !== 1 || only === undefined) return;
-        if (sameTarget(only, current.target) || !offers(core, only, current.args.id)) return;
-        mountOn(current, only);
-      }),
-    [core, mountOn],
-  );
+  }, [show]);
 
   const advanced = useCallback(
     (target: Target): Place | undefined => {
@@ -192,41 +132,24 @@ export function usePanel({ core, element, stage, pan }: PanelParts): Panel {
     [core, element, place],
   );
 
-  const view =
-    shown === null ? null : (
-      <PanelView
-        section={section}
-        shown={shown}
-        pinned={pinned}
-        onPin={(next) => {
-          pinnedRef.current = next;
-          setPinned(next);
-        }}
-        onClose={close}
-        onResize={reveal}
-      />
-    );
-  return { advanced, dismiss, view };
+  const view = shown === null ? null : <PanelView section={section} shown={shown} onClose={close} onResize={reveal} />;
+  return { advanced, close, view };
 }
 
 function PanelView({
   section,
   shown,
-  pinned,
-  onPin,
   onClose,
   onResize,
 }: {
   section: RefObject<HTMLElement | null>;
   shown: Shown;
-  pinned: boolean;
-  onPin: (pinned: boolean) => void;
   onClose: () => void;
   // Called as the panel's height changes, as where the advanced action draws
   // more, which the canvas above it loses.
   onResize: () => void;
 }): ReactElement {
-  const { args, target, mounts, focus } = shown;
+  const { args, mounts } = shown;
   useLayoutEffect(() => {
     const el = section.current;
     if (el === null) return;
@@ -238,18 +161,18 @@ function PanelView({
       observer.disconnect();
     };
   }, [section, onResize]);
-  // The panel takes the focus once core has given it back to where the user
-  // opened the menu from, as the menu closed.
+  // The panel takes the focus as it shows each advanced action, once core has
+  // given it back to where the user opened the menu from, as the menu closed.
   useEffect(() => {
     const el = section.current;
-    if (!focus || el === null) return;
+    if (el === null) return;
     const frame = requestAnimationFrame(() => {
       if (!el.contains(el.ownerDocument.activeElement)) el.focus({ preventScroll: true });
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [section, focus, mounts]);
+  }, [section, mounts]);
   return (
     <section
       ref={section}
@@ -264,24 +187,19 @@ function PanelView({
     >
       <header className="blockr-graph-panel-header">
         <h2 className="blockr-graph-panel-title">{args.title}</h2>
-        <ToggleButton className="blockr-graph-panel-control" aria-label="Pin" isSelected={pinned} onChange={onPin}>
-          <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="blockr-graph-icon">
-            <path d="M6 2.5 H10 M7 2.5 V6.5 L5 9 H11 L9 6.5 V2.5 M8 9 V13.5" />
-          </svg>
-        </ToggleButton>
         <Button variant="quiet" className="blockr-graph-panel-control" aria-label="Close" onPress={onClose}>
           <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true" className="blockr-graph-icon">
             <path d="M4 4 L12 12 M12 4 L4 12" />
           </svg>
         </Button>
       </header>
-      <PanelBody key={mounts} args={args} target={target} />
+      <PanelBody key={mounts} args={args} />
     </section>
   );
 }
 
-// The element in which core mounts the advanced action on the target, a new
-// one for each mount, as core's dialog mounts one.
+// The element in which core mounts the advanced action, a new one for each
+// mount, as core's dialog mounts one.
 // The panel calls core's mount() once React has finished the work in which it
 // committed the element.
 // Where the element has gone by then, the panel does not call mount().
@@ -299,7 +217,7 @@ function PanelView({
 // That may be after core has unmounted the advanced action.
 // A new element for each mount keeps such a late cleanup from emptying the
 // next mount.
-function PanelBody({ args, target }: { args: PlaceArgs; target: Target }): ReactElement {
+function PanelBody({ args }: { args: PlaceArgs }): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = body.current;
@@ -307,7 +225,7 @@ function PanelBody({ args, target }: { args: PlaceArgs; target: Target }): React
     let unmount: (() => void) | undefined;
     let gone = false;
     queueMicrotask(() => {
-      if (!gone) unmount = args.mount(el, target);
+      if (!gone) unmount = args.mount(el);
     });
     return () => {
       gone = true;
@@ -315,7 +233,7 @@ function PanelBody({ args, target }: { args: PlaceArgs; target: Target }): React
         unmount?.();
       });
     };
-  }, [args, target]);
+  }, [args]);
   return <div ref={body} className="blockr-graph-panel-body" />;
 }
 
@@ -356,40 +274,4 @@ function drawnOf(el: HTMLElement, object: BoardObject, stacks: ReadonlyMap<Block
   if (found !== null || !("block" in object)) return found;
   const stack = stacks.get(object.block);
   return stack === undefined ? null : el.querySelector(`.react-flow__node[data-id="${CSS.escape(stackNode(stack))}"]`);
-}
-
-// The one board object that the deltas add for which a menu offers the board
-// action, or undefined where they add none or several.
-function addedTarget(core: CoreApi, action: BoardActionId, deltas: readonly Delta[] | undefined): BoardObject | undefined {
-  if (deltas === undefined) return undefined;
-  const added: BoardObject[] = deltas.flatMap((delta) => [
-    ...Object.keys(delta.blocks?.add ?? {}).map((block) => ({ block })),
-    ...Object.keys(delta.links?.add ?? {}).map((link) => ({ link })),
-    ...Object.keys(delta.stacks?.add ?? {}).map((stack) => ({ stack })),
-  ]);
-  const offered = added.filter((object) => offers(core, object, action));
-  return offered.length === 1 ? offered[0] : undefined;
-}
-
-// Whether a menu of the target offers the board action with the Id given, as
-// core hands it the panel. Each board action that on() gives has its package
-// and its id within the package, which core.id() makes the Id of.
-function offers(core: CoreApi, target: Target, action: BoardActionId): boolean {
-  return core.boardActions.on(target).some((each) => core.id(each.package, each.id) === action);
-}
-
-// Whether the board holds every block, link and stack that the target names.
-function holds(board: Board, target: Target): boolean {
-  if ("board" in target) return true;
-  const objects: readonly BoardObject[] = "selection" in target ? target.selection : [target];
-  return objects.every((object) => {
-    if ("block" in object) return Object.hasOwn(board.blocks, object.block);
-    if ("link" in object) return Object.hasOwn(board.links, object.link);
-    if ("stack" in object) return Object.hasOwn(board.stacks, object.stack);
-    return true;
-  });
-}
-
-function sameTarget(a: Target, b: Target): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }

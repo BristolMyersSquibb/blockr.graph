@@ -432,13 +432,13 @@ describe("search and the outline", () => {
     expect(el.querySelector(".blockr-graph-search-none")?.textContent).toBe("No block or stack matches.");
   });
 
-  test("selects and shows the block that the user picks, and closes", async () => {
+  test("selects and shows the block that the user picks without waiting for the view to reach it, and closes", async () => {
     const { el, core } = await mounted();
     const show = vi.spyOn(core, "show");
     await pointerPress(button(el, "Search blocks"));
     await search(el, "merge");
     await pointerPress(rowOf(searchPanel(el), "Merge"));
-    await untilSelected(core, { block: "c" });
+    expect(core.selection.get()).toEqual([{ block: "c" }]);
     expect(show).toHaveBeenCalledWith({ block: "c" });
     expect(el.querySelector(".blockr-graph-search")).toBeNull();
   });
@@ -882,7 +882,7 @@ describe("the panel of advanced actions", () => {
     });
   });
 
-  test("takes the focus as it opens, and closes on Escape on the canvas, unless it is pinned", async () => {
+  test("takes the focus as it opens, and closes on Escape on the canvas", async () => {
     const { el, stub } = await mountedWithTester();
     room();
     await probe(el, stub);
@@ -892,10 +892,6 @@ describe("the panel of advanced actions", () => {
     await keyDown(frameOf(el), { key: "Escape" });
     expect(panel(el)).toBeNull();
     expect(document.activeElement).toBe(frameOf(el));
-    await probe(el, stub);
-    await pointerPress(button(el, "Pin"));
-    await keyDown(frameOf(el), { key: "Escape" });
-    expect(panel(el)).not.toBeNull();
   });
 
   test("leaves the advanced action to the frontend's place where the canvas has no room for it", async () => {
@@ -924,30 +920,20 @@ describe("the panel of advanced actions", () => {
     expect(error).not.toHaveBeenCalledWith(expect.stringMatching(/^flushSync was called/));
   });
 
-  test("once pinned, mounts an advanced action drawn in React afresh on the block that the user selects", async () => {
-    const { el, core, stub } = await mounted();
+  test("mounts an advanced action that opens while it shows another in an element of its own, and takes the focus again", async () => {
+    const { el, stub } = await mountedWithTester();
     room();
-    await rightClick(nodeOf(el, "b:c"));
-    await step(() => {
-      void stub.menu()?.pick("Edit inputs");
-    });
+    await probe(el, stub);
+    const first = panel(el)?.querySelector(".blockr-graph-panel-body") ?? null;
+    expect(first).not.toBeNull();
+    // The focus leaves the panel once the panel has taken it, so that the
+    // panel takes it again only as it shows the next advanced action.
     await vi.waitFor(() => {
-      expect(panel(el)?.textContent).toContain('The inputs of the block "Merge".');
+      expect(document.activeElement).toBe(panel(el));
     });
-    await pointerPress(button(el, "Pin"));
-    await act(async () => {
-      core.selection.set([{ block: "d" }]);
-      await Promise.resolve();
+    act(() => {
+      frameOf(el).focus();
     });
-    await vi.waitFor(() => {
-      expect(panel(el)?.textContent).toContain('The inputs of the block "Wide sepals".');
-    });
-    expect(panel(el)?.querySelectorAll(".blockr-graph-panel-body")).toHaveLength(1);
-  });
-
-  test("once pinned, follows the selection and stays open once its advanced action ends", async () => {
-    const { el, core, stub } = await mountedWithTester();
-    room();
     const edge = el.querySelector('.react-flow__edge[data-id="l:ab"]');
     if (edge === null) throw new Error("No edge");
     await rightClick(edge);
@@ -955,25 +941,13 @@ describe("the panel of advanced actions", () => {
       void stub.menu()?.pick("Probe");
     });
     await vi.waitFor(() => {
-      expect(panel(el)).not.toBeNull();
+      expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"ab"}');
     });
-    await pointerPress(button(el, "Pin"));
-    await step(() => {
-      core.selection.set([{ link: "bc" }]);
-    });
-    expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
-    // A selection of several, or of an object that the board action is not
-    // on, changes nothing.
-    await step(() => {
-      core.selection.set([{ stack: "s1" }]);
-    });
-    expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
-    await click(panel(el)?.querySelector("button:not([aria-label])") ?? el);
+    const bodies = panel(el)?.querySelectorAll(".blockr-graph-panel-body");
+    expect(bodies).toHaveLength(1);
+    expect(bodies?.[0]).not.toBe(first);
     await vi.waitFor(() => {
-      expect(names(core)).toContain("Renamed");
+      expect(document.activeElement).toBe(panel(el));
     });
-    expect(panel(el)?.querySelector("p")?.textContent).toBe('{"link":"bc"}');
-    await pointerPress(button(el, "Close"));
-    expect(panel(el)).toBeNull();
   });
 });
