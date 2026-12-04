@@ -101,13 +101,17 @@ export function SearchPanel({ onClose }: { onClose: () => void }): ReactElement 
               const text = `${name} (${String(blocks.length)})`;
               return (
                 <TreeItem key={stackNode(stack)} id={stackNode(stack)} textValue={text}>
-                  <TreeItemContent>{text}</TreeItemContent>
+                  <TreeItemContent>
+                    <span className="blockr-graph-outline-name">{text}</span>
+                  </TreeItemContent>
                 </TreeItem>
               );
             })}
             {found.blocks.map(({ block, name }) => (
               <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={name}>
-                <TreeItemContent>{name}</TreeItemContent>
+                <TreeItemContent>
+                  <span className="blockr-graph-outline-name">{name}</span>
+                </TreeItemContent>
               </TreeItem>
             ))}
           </Tree>
@@ -129,10 +133,14 @@ export function SearchPanel({ onClose }: { onClose: () => void }): ReactElement 
                 const text = `${name} (${String(blocks.length)})`;
                 return (
                   <TreeItem key={stackNode(stack)} id={stackNode(stack)} textValue={text}>
-                    <TreeItemContent>{text}</TreeItemContent>
+                    <TreeItemContent>
+                      <span className="blockr-graph-outline-name">{text}</span>
+                    </TreeItemContent>
                     {blocks.map(({ block, name: title }) => (
                       <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={title}>
-                        <TreeItemContent>{title}</TreeItemContent>
+                        <TreeItemContent>
+                          <span className="blockr-graph-outline-name">{title}</span>
+                        </TreeItemContent>
                       </TreeItem>
                     ))}
                   </TreeItem>
@@ -140,7 +148,9 @@ export function SearchPanel({ onClose }: { onClose: () => void }): ReactElement 
               })}
               {outline.loose.map(({ block, name }) => (
                 <TreeItem key={blockNode(block)} id={blockNode(block)} textValue={name}>
-                  <TreeItemContent>{name}</TreeItemContent>
+                  <TreeItemContent>
+                    <span className="blockr-graph-outline-name">{name}</span>
+                  </TreeItemContent>
                 </TreeItem>
               ))}
             </Tree>
