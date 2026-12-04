@@ -3705,7 +3705,7 @@ function onPaste(el, paste) {
 
 // srcts/ui/search.tsx
 import { useBoard as useBoard2 } from "@blockr/core/react";
-import { SearchField, Tree, TreeItem } from "@blockr/ui";
+import { SearchField, Tree, TreeItem, TreeItemContent } from "@blockr/ui";
 import { useEffect as useEffect4, useMemo as useMemo4, useRef as useRef4, useState as useState3 } from "react";
 
 // srcts/ui/outline.ts
@@ -3788,8 +3788,11 @@ function SearchPanel({ onClose }) {
       children: [
         /* @__PURE__ */ jsx6(SearchField, { "aria-label": "Search blocks and stacks", placeholder: "Search blocks and stacks", value: query, onChange: setQuery, autoFocus: true }),
         searching ? found.stacks.length + found.blocks.length === 0 ? /* @__PURE__ */ jsx6("p", { className: "blockr-graph-search-none", children: "No block or stack matches." }) : /* @__PURE__ */ jsxs5(Tree, { "aria-label": "Matches", className: "blockr-graph-outline", onAction: (key) => void pick(String(key)), children: [
-          found.stacks.map(({ stack: stack2, name, blocks }) => /* @__PURE__ */ jsx6(TreeItem, { id: stackNode2(stack2), title: `${name} (${String(blocks.length)})` }, stackNode2(stack2))),
-          found.blocks.map(({ block, name }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), title: name }, blockNode2(block)))
+          found.stacks.map(({ stack: stack2, name, blocks }) => {
+            const text = `${name} (${String(blocks.length)})`;
+            return /* @__PURE__ */ jsx6(TreeItem, { id: stackNode2(stack2), textValue: text, children: /* @__PURE__ */ jsx6(TreeItemContent, { children: text }) }, stackNode2(stack2));
+          }),
+          found.blocks.map(({ block, name }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), textValue: name, children: /* @__PURE__ */ jsx6(TreeItemContent, { children: name }) }, blockNode2(block)))
         ] }) : /* @__PURE__ */ jsxs5(Fragment3, { children: [
           /* @__PURE__ */ jsx6("h3", { className: "blockr-graph-search-heading", children: "Board contents" }),
           outline.stacks.length + outline.loose.length === 0 ? /* @__PURE__ */ jsx6("p", { className: "blockr-graph-search-none", children: "The board holds no block." }) : /* @__PURE__ */ jsxs5(
@@ -3801,8 +3804,14 @@ function SearchPanel({ onClose }) {
               onExpandedChange: setExpanded,
               onAction: (key) => void pick(String(key)),
               children: [
-                outline.stacks.map(({ stack: stack2, name, blocks }) => /* @__PURE__ */ jsx6(TreeItem, { id: stackNode2(stack2), title: `${name} (${String(blocks.length)})`, children: blocks.map(({ block, name: title }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), title }, blockNode2(block))) }, stackNode2(stack2))),
-                outline.loose.map(({ block, name }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), title: name }, blockNode2(block)))
+                outline.stacks.map(({ stack: stack2, name, blocks }) => {
+                  const text = `${name} (${String(blocks.length)})`;
+                  return /* @__PURE__ */ jsxs5(TreeItem, { id: stackNode2(stack2), textValue: text, children: [
+                    /* @__PURE__ */ jsx6(TreeItemContent, { children: text }),
+                    blocks.map(({ block, name: title }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), textValue: title, children: /* @__PURE__ */ jsx6(TreeItemContent, { children: title }) }, blockNode2(block)))
+                  ] }, stackNode2(stack2));
+                }),
+                outline.loose.map(({ block, name }) => /* @__PURE__ */ jsx6(TreeItem, { id: blockNode2(block), textValue: name, children: /* @__PURE__ */ jsx6(TreeItemContent, { children: name }) }, blockNode2(block)))
               ]
             }
           )

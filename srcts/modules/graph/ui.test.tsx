@@ -13,7 +13,7 @@
 import type { CoreApi, JsonBoard } from "@blockr/core";
 import { HELLO, stubCore } from "@blockr/core/stubs";
 import type { StubCore } from "@blockr/core/stubs";
-import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rowTexts, step, type } from "@blockr/ui/stubs";
+import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rows, rowTexts, step, type } from "@blockr/ui/stubs";
 import { act } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BLOCK_HEIGHT, blockWidth } from "../../geometry/index.ts";
@@ -412,6 +412,15 @@ describe("search and the outline", () => {
     await pointerPress(button(el, "Search blocks"));
     expect(el.querySelector(".blockr-graph-search-heading")?.textContent).toBe("Board contents");
     expect(rowTexts(searchPanel(el))).toEqual(["Input (2)", "Iris", "Head", "Merge", "Wide sepals", "Bind", "Scatter"]);
+  });
+
+  test("names each row by its text, which a screen reader reads and the user types to find it", async () => {
+    const { el } = await mounted();
+    await pointerPress(button(el, "Search blocks"));
+    const names = () => rows(searchPanel(el)).map((row) => row.getAttribute("aria-label"));
+    expect(names()).toEqual(rowTexts(searchPanel(el)));
+    await search(el, "in");
+    expect(names()).toEqual(["Input (2)", "Bind"]);
   });
 
   test("narrows to the stacks and the blocks whose name or id holds what the user types", async () => {
