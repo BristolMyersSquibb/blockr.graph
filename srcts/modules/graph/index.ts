@@ -82,7 +82,10 @@ export default {
   /**
    * The DAG's four board actions, Copy, Cut, Paste and Layout, which core
    * registers with the class.
-   * Every menu of their objects offers them beside core's.
+   * The menu of a block, a stack or a selection offers Copy and Cut beside
+   * core's board actions, and the menu of the board offers Paste and Layout.
+   * The menu of a selection that holds only links does not offer Copy or Cut.
+   * Under the board lock, the menus offer only Copy and Layout.
    */
   boardActions: graphBoardActions,
   /**
