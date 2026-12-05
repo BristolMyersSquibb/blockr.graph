@@ -14,6 +14,8 @@
 ^tsconfig(\.[a-z]+)?\.json$
 ^eslint\.config\.ts$
 ^vitest\.config\.ts$
+^typedoc\.config\.ts$
 ^coverage$
 ^vignettes/\.quarto$
+^vignettes/articles$
 ^vignettes/.*_files$

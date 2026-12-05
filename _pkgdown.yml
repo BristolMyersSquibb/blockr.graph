@@ -1,9 +1,32 @@
 url: https://bristolmyerssquibb.github.io/blockr.graph/
 template:
   bootstrap: 5
+  # Mermaid draws the sequence diagrams of the client guide.
+  # The style hides the link to the source of each page of the TypeScript
+  # reference, a file that npm run docs writes and git ignores.
+  includes:
+    in_header: >
+      <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.5.0/mermaid.min.js" integrity="sha512-3EZqKCkk3nMLmbrI7mfry81KH7dkzy/BoDfQrodwLQnS/RbsVlERdYP6J0oiJegRUxSOmx7Y35WNbVKSw7mipw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+      <style>small.dont-index:has(a[href*="/vignettes/articles/typescript/"]) { display: none; }</style>
 
+# The TypeScript reference is the pages that npm run docs writes into
+# vignettes/articles/typescript, and the client guide is the Quarto file
+# directly in vignettes/articles.
 navbar:
+  structure:
+    left: [intro, reference, typescript, guides, articles, news]
   components:
+    reference:
+      text: R reference
+      href: reference/index.html
+    typescript:
+      text: TypeScript reference
+      href: articles/typescript/index.html
+    guides:
+      text: Client guides
+      menu:
+      - text: The client of blockr.graph
+        href: articles/client.html
     articles:
       text: Articles
       menu:
@@ -11,3 +34,18 @@ navbar:
         href: articles/user-guide.html
       - text: Migration notes for app scripts
         href: articles/migration-notes.html
+
+# Every article needs a place in the index.
+# The pages of the TypeScript reference are left out of it, since the navbar
+# links their index, and a build without them matches nothing here.
+articles:
+- title: All vignettes
+  contents:
+  - user-guide
+  - migration-notes
+- title: Client guides
+  contents:
+  - articles/client
+- title: internal
+  contents:
+  - starts_with("articles/typescript/")
