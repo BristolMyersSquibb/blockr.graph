@@ -127,7 +127,8 @@ function fitted(
 // Where the step fails once dagre has loaded, as where dagre's file does not
 // load or the store refuses the delta, it logs why at error. Core has told
 // the user already of a delta that the store refuses.
-export function start({ core, plugin, signal }: { readonly core: CoreApi; readonly plugin: PluginClassId; readonly signal: AbortSignal }): undefined {
+export function start(args: { readonly core: CoreApi; readonly plugin: PluginClassId; readonly signal: AbortSignal }): undefined {
+  const { core, plugin, signal } = args;
   const first = starting(core.store.board(), plugin);
   if (first !== "layout") {
     take(core, plugin, first);

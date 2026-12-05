@@ -1,6 +1,7 @@
 // How the DAG opens core's menus of board actions and triggers board actions,
-// from its canvas, its toolbar and its keys. The DAG draws no menu, block
-// picker or editor of its own
+// from its canvas, its toolbar and its keys. Apart from the menus that a + of
+// its toolbar pops out (./toolbar.tsx), the DAG does not draw a menu, a block
+// picker or an editor of its own
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.2#gestures):
 //
 // - A right click opens the menu of its object through
