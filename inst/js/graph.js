@@ -2191,7 +2191,8 @@ function fitted(board, state, plugin) {
   }
   return { kept: { ...state, positions, stacks }, patches, dropped };
 }
-function start({ core, plugin, signal }) {
+function start(args) {
+  const { core, plugin, signal } = args;
   const first = starting(core.store.board(), plugin);
   if (first !== "layout") {
     take(core, plugin, first);
@@ -4088,12 +4089,59 @@ var ui = {
 };
 
 // srcts/modules/graph/index.ts
+var schema = graph_schema_default;
 var api = 1;
 var graph_default = {
-  state: { schema: graph_schema_default, default: defaultState, update, afterStep },
+  /**
+   * What the DAG keeps in the board, at /plugins/blockr.graph/graph_plugin:
+   * where each block sits, what it keeps about stacks, and how it arranges
+   * the board.
+   * The store checks it against the schema after every change.
+   */
+  state: {
+    /**
+     * The schema of the state, which the build generates from the state's
+     * types, and by which R writes the state of a board.
+     */
+    schema,
+    /**
+     * The state of a board that opens without one.
+     * It holds no position, so the class's `start` lays the whole board out.
+     */
+    default: defaultState,
+    /**
+     * Drops what the state holds of each block and each stack that a delta
+     * removes.
+     */
+    update,
+    /**
+     * Brings the state in line with the board that a step leaves.
+     * It places whatever the step adds, and makes room around each stack
+     * whose shape the step grew or formed.
+     */
+    afterStep
+  },
+  /**
+   * Gives every block, and every stack that holds no block, a position when
+   * a board opens.
+   */
   start,
+  /**
+   * The DAG's six commands, which core registers with the class.
+   * They move blocks and stacks, lay the board out again, set how the DAG
+   * arranges the board, and collapse or expand a stack.
+   */
   commands: graphCommands,
+  /**
+   * The DAG's four board actions, Copy, Cut, Paste and Layout, which core
+   * registers with the class.
+   * Every menu of their objects offers them beside core's.
+   */
   boardActions: graphBoardActions,
+  /**
+   * The DAG's UI, which draws the board with React Flow, and opens core's
+   * menus of board actions.
+   */
   ui
 };
 export {

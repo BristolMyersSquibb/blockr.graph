@@ -1,4 +1,4 @@
-// The DAG's five commands, which core registers with the class
+// The DAG's six commands, which core registers with the class
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.3.1#commands).
 // Each `description` and `args` describe it to the assistant's tools.
 // They declare no `shortcut`, since the DAG binds its keys within its own
