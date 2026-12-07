@@ -35,4 +35,5 @@ Remotes:
 Config/testthat/edition: 3
 VignetteBuilder: quarto
 URL: https://bristolmyerssquibb.github.io/blockr.graph/
+BugReports: https://github.com/BristolMyersSquibb/blockr.graph/issues
 Config/roxygen2/version: 8.1.0
