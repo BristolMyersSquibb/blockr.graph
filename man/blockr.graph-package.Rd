@@ -12,6 +12,7 @@ Provides a plugin that draws a 'blockr' board as a directed acyclic graph in the
 Useful links:
 \itemize{
   \item \url{https://bristolmyerssquibb.github.io/blockr.graph/}
+  \item Report bugs at \url{https://github.com/BristolMyersSquibb/blockr.graph/issues}
 }
 
 }
