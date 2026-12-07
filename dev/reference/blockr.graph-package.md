@@ -12,6 +12,9 @@ Useful links:
 
 - <https://bristolmyerssquibb.github.io/blockr.graph/>
 
+- Report bugs at
+  <https://github.com/BristolMyersSquibb/blockr.graph/issues>
+
 ## Author
 
 **Maintainer**: Nicolas Bennett <nicolas@cynkra.com>

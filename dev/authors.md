@@ -8,6 +8,9 @@
 
 ## Citation
 
+Source:
+[`DESCRIPTION`](https://github.com/BristolMyersSquibb/blockr.graph/blob/js-state/DESCRIPTION)
+
 Bennett N (2026). *blockr.graph: A Directed Acyclic Graph Plugin for
 'blockr'*. R package version 0.2.0,
 <https://bristolmyerssquibb.github.io/blockr.graph/>.
