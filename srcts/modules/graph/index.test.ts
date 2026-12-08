@@ -16,7 +16,7 @@ import type { StubCore } from "@blockr/core/stubs";
 import { expectedWarnings } from "@blockr/ui/stubs";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { canvasOf } from "../../geometry/index.ts";
-import { defaultState, GRAPH, isCollapse } from "../../state/index.ts";
+import { defaultState, GRAPH, isCollapse, isObject } from "../../state/index.ts";
 import type { Collapse, GraphState, Point } from "../../state/index.ts";
 import { intruders } from "../../testing/index.ts";
 import * as graph from "./index.ts";
@@ -383,6 +383,25 @@ describe("the DAG's commands", () => {
     }
     expect(dag(core).stacks.s1).toBeDefined();
     await expect(core.commands.run(core.id("blockr.core", "remove_block"), { id: "c" })).rejects.toThrow();
+  });
+
+  // The args that set the layout take their values from the state's types,
+  // through the state's schema. The assistant's model reads what each value
+  // does in the description of the command or in that of the arg. So a value
+  // that the types add or rename has to show in one of them too.
+  test("name each value that their args take, in their own description or in that of the arg", async () => {
+    const { core } = await start(placed);
+    const values = [...core.commands.registered()].flatMap(([id, command]) => {
+      const properties = id.package === GRAPH.package ? command.args?.properties : undefined;
+      return Object.entries(isObject(properties) ? properties : {}).flatMap(([arg, schema]) => {
+        const taken = isObject(schema) && Array.isArray(schema.enum) ? schema.enum.filter((value) => typeof value === "string") : [];
+        const described = isObject(schema) && typeof schema.description === "string" ? schema.description : "";
+        const words = `${command.description ?? ""} ${described}`.split(/\W+/);
+        return taken.map((value) => ({ value: `${id.id}: ${arg} = ${value}`, named: words.includes(value) }));
+      });
+    });
+    expect(values.map(({ value }) => value)).toContain("set_stack_style: stack_style = hull");
+    expect(values.filter(({ named }) => !named).map(({ value }) => value)).toEqual([]);
   });
 });
 

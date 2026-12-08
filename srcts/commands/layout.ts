@@ -123,7 +123,7 @@ export const layoutCommands = [
     id: "set_stack_style",
     label: "Set stack style",
     description:
-      "Sets how the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box, in the same step.",
+      "Sets how the DAG draws a stack that shows its blocks: bubble draws a rounded shape that holds them and bends around every block that the stack does not hold, hull draws their convex hull with round corners, and box draws the box around them. When the style changes, the DAG moves every block that the stack does not hold out of the stack's new bubble, hull or box, in the same step.",
     args: schemas.object(
       { stack_style: schemas.setting("stack_style", "How the DAG draws a stack that shows its blocks.") },
       ["stack_style"],
