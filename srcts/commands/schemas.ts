@@ -39,13 +39,14 @@ export function points(description: string): JsonSchema {
   return { type: "object", additionalProperties: { $ref: "#/$defs/Point" }, description };
 }
 
-// A setting of the layout, as the state's schema has it, with a description
-// of its own.
-export function setting(name: "direction" | "spacing" | "placement" | "snap" | "snap_size" | "stack_style", description: string): JsonSchema {
+// A setting of the layout, as the state's schema has it, description
+// included, so that the comment on the setting in the state's types is the
+// one text that says what each of its values does.
+export function setting(name: "direction" | "spacing" | "placement" | "snap" | "snap_size" | "stack_style"): JsonSchema {
   const layout = DEFINITIONS.Layout;
   const properties = isObject(layout) ? layout.properties : undefined;
   const property = isObject(properties) ? properties[name] : undefined;
-  return { ...(isObject(property) ? property : {}), description };
+  return isObject(property) ? property : {};
 }
 
 export const stack: JsonSchema = { type: "string", description: "The id of a stack of the board." };
