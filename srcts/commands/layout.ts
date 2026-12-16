@@ -60,10 +60,7 @@ export const layoutCommands = [
     label: "Lay out again",
     description:
       "Lays the whole board out again, every block and every stack that holds no block, with the direction and the spacing given, which the DAG keeps from then on, or with those it holds where they are left out. It moves every block, so run it before placing blocks by hand, never after.",
-    args: schemas.object({
-      direction: schemas.setting("direction", "The way that the board runs: TB from top to bottom, or LR from left to right."),
-      spacing: schemas.setting("spacing", "The gaps between blocks and between ranks: 50 px when compact, 70 px when normal and 100 px when loose."),
-    }),
+    args: schemas.object({ direction: schemas.setting("direction"), spacing: schemas.setting("spacing") }),
     preflight: (board, _args, context) => passes(stateFailures(board), context),
     async prepare(board, { direction, spacing }) {
       const state = graphState(board);
@@ -90,12 +87,8 @@ export const layoutCommands = [
   command<SetPlacement>({
     id: "set_placement",
     label: "Set placement",
-    description:
-      "Sets how the DAG places the blocks that later edits add: repulsion keeps a new block where it starts and moves the blocks around it out of its way, and beside moves the new block on to the nearest free spot and moves no other block. It moves no block itself.",
-    args: schemas.object(
-      { placement: schemas.setting("placement", "How the DAG places the blocks that later edits add.") },
-      ["placement"],
-    ),
+    description: "Sets how the DAG places the blocks that later edits add. It moves no block itself.",
+    args: schemas.object({ placement: schemas.setting("placement") }, ["placement"]),
     undo: false,
     preflight: (board, _args, context) => passes(stateFailures(board), context),
     run(board, { placement }) {
@@ -108,10 +101,7 @@ export const layoutCommands = [
     label: "Set snapping",
     description:
       "Sets whether the DAG snaps every position that it sets to a multiple of the snap size, and the snap size, in pixels of the canvas. It moves no block itself: the next move or layout snaps.",
-    args: schemas.object({
-      snap: schemas.setting("snap", "Whether the DAG snaps the positions that it sets."),
-      snap_size: schemas.setting("snap_size", "The size that positions snap to, in pixels of the canvas."),
-    }),
+    args: schemas.object({ snap: schemas.setting("snap"), snap_size: schemas.setting("snap_size") }),
     undo: false,
     preflight: (board, _args, context) => passes(stateFailures(board), context),
     run(board, { snap, snap_size }) {
@@ -123,11 +113,8 @@ export const layoutCommands = [
     id: "set_stack_style",
     label: "Set stack style",
     description:
-      "Sets how the DAG draws a stack that shows its blocks: shape draws a rounded shape around them, and box draws a box around them. Switching to box moves the blocks that lie in a stack's box, beside its shape, out of the box, in the same step.",
-    args: schemas.object(
-      { stack_style: schemas.setting("stack_style", "How the DAG draws a stack that shows its blocks.") },
-      ["stack_style"],
-    ),
+      "Sets how the DAG draws a stack that shows its blocks. When the style changes, what a stack covers can grow over other blocks, and the DAG moves those blocks out of it in the same undo step.",
+    args: schemas.object({ stack_style: schemas.setting("stack_style") }, ["stack_style"]),
     preflight: (board, _args, context) => passes(stateFailures(board), context),
     run(board, { stack_style }) {
       const state = graphState(board);
