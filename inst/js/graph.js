@@ -1747,7 +1747,8 @@ function setting(name) {
   const layout = DEFINITIONS.Layout;
   const properties = isObject(layout) ? layout.properties : void 0;
   const property = isObject(properties) ? properties[name] : void 0;
-  return isObject(property) ? property : {};
+  if (!isObject(property)) throw new Error(`The layout in the state's schema has no setting "${name}".`);
+  return property;
 }
 var stack = { type: "string", description: "The id of a stack of the board." };
 

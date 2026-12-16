@@ -10,6 +10,7 @@ import type { Json, JsonSchema } from "@blockr/core";
 // eslint-disable-next-line no-restricted-imports
 import schema from "../../inst/js/graph.schema.json" with { type: "json" };
 import { isObject } from "../state/index.ts";
+import type { Layout } from "../state/index.ts";
 
 // The schema of an object with the properties given, which takes no other.
 // It holds, under $defs, each definition of the state's schema that the
@@ -39,14 +40,15 @@ export function points(description: string): JsonSchema {
   return { type: "object", additionalProperties: { $ref: "#/$defs/Point" }, description };
 }
 
-// A setting of the layout, as the state's schema has it, description
-// included, so that the comment on the setting in the state's types is the
-// one text that says what each of its values does.
-export function setting(name: "direction" | "spacing" | "placement" | "snap" | "snap_size" | "stack_style"): JsonSchema {
+// A setting of the layout as the state's schema has it, description included.
+// So the arg describes the setting in the words of the comment on the setting
+// in the state's types.
+export function setting(name: keyof Layout): JsonSchema {
   const layout = DEFINITIONS.Layout;
   const properties = isObject(layout) ? layout.properties : undefined;
   const property = isObject(properties) ? properties[name] : undefined;
-  return isObject(property) ? property : {};
+  if (!isObject(property)) throw new Error(`The layout in the state's schema has no setting "${name}".`);
+  return property;
 }
 
 export const stack: JsonSchema = { type: "string", description: "The id of a stack of the board." };
