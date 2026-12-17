@@ -15,6 +15,8 @@ import { HELLO, stubCore } from "@blockr/core/stubs";
 import type { StubCore } from "@blockr/core/stubs";
 import { find, menuItem, menuItems, openMenu, pointerPress, rowOf, rows, rowTexts, step, type } from "@blockr/ui/stubs";
 import { act } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { BLOCK_HEIGHT, blockWidth } from "../../geometry/index.ts";
 import { loadDagre } from "../../layout/index.ts";
@@ -467,11 +469,17 @@ describe("search and the outline", () => {
   });
 });
 
-// A plugin class of the tests, which lists two board actions beside core's and
-// the DAG's: Break, on the board, whose batch the store refuses, since it
-// removes a block that the board does not hold, and Probe, on a link, a block
-// or the board, whose advanced action shows its target as text, with a button
-// that renames block f through its done().
+// A plugin class of the tests, which lists three board actions beside core's
+// and the DAG's:
+// - Break, on the board, whose batch the store refuses, since it removes a
+//   block that the board does not hold.
+// - Probe, on a link, a block or the board, whose advanced action shows its
+//   target as text, with a button that renames block f through its done().
+// - Form, on the board, whose advanced action is written in React.
+//   It draws a field in a React root of its own with flushSync(), as core's
+//   forms do, and unmounts the root as core unmounts it.
+//   Unlike core's forms, which draw only once their code has loaded, it draws
+//   as soon as core renders it.
 // Its board actions define their ids alone, which core registers under the
 // package of the class, blockr.test, and name core's commands by core.id().
 const tester = {
@@ -502,6 +510,23 @@ const tester = {
             el.append(shown, apply);
             return () => {
               el.replaceChildren();
+            };
+          },
+        },
+      },
+      {
+        id: "form_action",
+        label: "Form",
+        on: ["board"],
+        category: "edit",
+        advanced: {
+          render({ el }: { el: HTMLElement }) {
+            const root = createRoot(el);
+            flushSync(() => {
+              root.render(<input aria-label="Name" />);
+            });
+            return () => {
+              root.unmount();
             };
           },
         },
@@ -906,18 +931,24 @@ describe("the panel of advanced actions", () => {
     expect(panel(el)).toBeNull();
   });
 
-  test("mounts an advanced action once React has drawn the panel, since core's forms draw with flushSync(), so that React logs no error", async () => {
-    const { el, stub } = await mounted();
+  test("draws an advanced action written in React, and has its root remove what it drew as the DAG unmounts, so that React logs no error", async () => {
+    // If React logs an error, blockr.ui's setup fails the test.
+    const { el, stub, end } = await mountedWithTester();
     room();
-    const error = vi.spyOn(console, "error");
-    await rightClick(nodeOf(el, "b:c"));
+    await rightClick(pane(el));
     await step(() => {
-      void stub.menu()?.pick("Edit inputs");
+      void stub.menu()?.pick("Form");
     });
     await vi.waitFor(() => {
-      expect(panel(el)?.textContent).toContain('The inputs of the block "Merge".');
+      expect(panel(el)?.querySelector('input[aria-label="Name"]')).not.toBeNull();
     });
-    expect(error).not.toHaveBeenCalledWith(expect.stringMatching(/^flushSync was called/));
+    const body = panel(el)?.querySelector(".blockr-graph-panel-body");
+    await step(() => {
+      end();
+    });
+    await vi.waitFor(() => {
+      expect(body?.childNodes).toHaveLength(0);
+    });
   });
 
   test("mounts an advanced action that opens while it shows another in an element of its own, and takes the focus again", async () => {
