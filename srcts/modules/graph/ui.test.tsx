@@ -475,9 +475,11 @@ describe("search and the outline", () => {
 //   block that the board does not hold.
 // - Probe, on a link, a block or the board, whose advanced action shows its
 //   target as text, with a button that renames block f through its done().
-// - Form, on a block, whose advanced action is written in React, as core's
-//   forms are: it draws a field with flushSync() as core renders it, and
-//   unmounts its root as core unmounts it.
+// - Form, on the board, whose advanced action is written in React.
+//   It draws a field in a React root of its own with flushSync(), as core's
+//   forms do, and unmounts the root as core unmounts it.
+//   Unlike core's forms, which draw only once their code has loaded, it draws
+//   as soon as core renders it.
 // Its board actions define their ids alone, which core registers under the
 // package of the class, blockr.test, and name core's commands by core.id().
 const tester = {
@@ -515,7 +517,7 @@ const tester = {
       {
         id: "form_action",
         label: "Form",
-        on: ["block"],
+        on: ["board"],
         category: "edit",
         advanced: {
           render({ el }: { el: HTMLElement }) {
@@ -930,10 +932,10 @@ describe("the panel of advanced actions", () => {
   });
 
   test("draws an advanced action written in React, and has its root remove what it drew as the DAG unmounts, so that React logs no error", async () => {
+    // If React logs an error, blockr.ui's setup fails the test.
     const { el, stub, end } = await mountedWithTester();
     room();
-    const error = vi.spyOn(console, "error");
-    await rightClick(nodeOf(el, "b:c"));
+    await rightClick(pane(el));
     await step(() => {
       void stub.menu()?.pick("Form");
     });
@@ -947,7 +949,6 @@ describe("the panel of advanced actions", () => {
     await vi.waitFor(() => {
       expect(body?.childNodes).toHaveLength(0);
     });
-    expect(error).not.toHaveBeenCalled();
   });
 
   test("mounts an advanced action that opens while it shows another in an element of its own, and takes the focus again", async () => {
