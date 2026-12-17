@@ -3553,17 +3553,7 @@ function PanelBody({ args }) {
   useLayoutEffect(() => {
     const el = body.current;
     if (el === null) return;
-    let unmount;
-    let gone = false;
-    queueMicrotask(() => {
-      if (!gone) unmount = args.mount(el);
-    });
-    return () => {
-      gone = true;
-      queueMicrotask(() => {
-        unmount?.();
-      });
-    };
+    return args.mount(el);
   }, [args]);
   return /* @__PURE__ */ jsx5("div", { ref: body, className: "blockr-graph-panel-body" });
 }
